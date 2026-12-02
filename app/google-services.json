@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1026654713554",
+    "project_id": "blinqmessenger",
+    "storage_bucket": "blinqmessenger.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1026654713554:android:8d6a02fc4a3170e3e29f0b",
+        "android_client_info": {
+          "package_name": "com.ei.blinqmessenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBDAN3FMgBCgnhgSFhVwLszqW2AmnTPOA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
