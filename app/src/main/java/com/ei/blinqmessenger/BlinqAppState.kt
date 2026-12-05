@@ -61,8 +61,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         private set
     var localThemeColor by mutableStateOf(prefs.getString("theme", "#1d9bf0").orEmpty())
         private set
-    var searchable by mutableStateOf(prefs.getBoolean("searchable", true))
-        private set
     var showNotifications by mutableStateOf(prefs.getBoolean(KEY_SHOW_NOTIFICATIONS, true))
         private set
     var directMessageNotifications by mutableStateOf(prefs.getBoolean(KEY_DIRECT_MESSAGE_NOTIFICATIONS, true))
@@ -158,25 +156,17 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
 
     fun reloadBehaviorSettings() {
         reloadBlockedPeers()
-        val nextSearchable = prefs.getBoolean("searchable", true)
-        val searchableChanged = nextSearchable != searchable
-        searchable = nextSearchable
         showNotifications = prefs.getBoolean(KEY_SHOW_NOTIFICATIONS, true)
         directMessageNotifications = prefs.getBoolean(KEY_DIRECT_MESSAGE_NOTIFICATIONS, true)
         openChatOnMessage = prefs.getBoolean(KEY_OPEN_CHAT_ON_MESSAGE, false)
         playSounds = prefs.getBoolean(KEY_PLAY_SOUNDS, true)
         sendTypingIndicators = prefs.getBoolean(KEY_SEND_TYPING_INDICATORS, true)
-        if (isAuthenticated && searchableChanged) {
-            setPresence(self.status.ifBlank { "Available" }, self.personalMessage, searchable)
-        }
     }
 
-    fun setPresence(status: String, personalMessage: String, searchable: Boolean = this.searchable) {
-        this.searchable = searchable
-        prefs.edit().putBoolean("searchable", searchable).apply()
+    fun setPresence(status: String, personalMessage: String) {
         self = self.copy(status = status, personalMessage = personalMessage, avatar = localAvatarBase64, themeColor = localThemeColor)
         prefs.edit().putString("status", status).putString("personalMessage", personalMessage).apply()
-        client.setPresence(status, personalMessage, self.displayName, localAvatarBase64, localThemeColor, searchable)
+        client.setPresence(status, personalMessage, self.displayName, localAvatarBase64, localThemeColor)
     }
 
     fun setDisplayName(displayName: String) {
@@ -184,7 +174,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         if (cleaned.isNotEmpty()) {
             self = self.copy(displayName = cleaned, username = cleaned)
             prefs.edit().putString("localName", cleaned).apply()
-            client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, cleaned, localAvatarBase64, localThemeColor, searchable)
+            client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, cleaned, localAvatarBase64, localThemeColor)
         }
     }
 
@@ -613,7 +603,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         isSocketReady = true
         isRestoringSession = false
         connectionText = "LAN ready"
-        client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, self.displayName, localAvatarBase64, localThemeColor, searchable)
+        client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, self.displayName, localAvatarBase64, localThemeColor)
     }
 
     override fun onDisconnected(reason: String) = onMain {
