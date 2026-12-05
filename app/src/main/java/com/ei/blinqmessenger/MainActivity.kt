@@ -173,26 +173,15 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BlinqApp(appState: BlinqAppState) {
-    Scaffold(
+    Surface(
         modifier = Modifier.fillMaxSize(),
-        topBar = {
-            if (appState.hasSeenWelcome) {
-                AppHeader(appState)
-            }
-        }
-    ) { innerPadding ->
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            color = themeSoftColor(appState.localThemeColor)
-        ) {
-            when {
-                !appState.hasSeenWelcome -> WelcomeScreen(appState)
-                appState.isRestoringSession -> LoadingScreen(appState)
-                appState.isAuthenticated -> HomeScreen(appState)
-                else -> AuthScreen(appState)
-            }
+        color = themeSoftColor(appState.localThemeColor)
+    ) {
+        when {
+            !appState.hasSeenWelcome -> WelcomeScreen(appState)
+            appState.isRestoringSession -> LoadingScreen(appState)
+            appState.isAuthenticated -> HomeScreen(appState)
+            else -> AuthScreen(appState)
         }
     }
 }
@@ -298,7 +287,7 @@ private fun LoadingScreen(appState: BlinqAppState) {
 }
 
 @Composable
-private fun AppHeader(appState: BlinqAppState) {
+private fun ProfileMenu(appState: BlinqAppState) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     var statusDialog by remember { mutableStateOf(false) }
@@ -306,59 +295,43 @@ private fun AppHeader(appState: BlinqAppState) {
     var personalDialog by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
     var signOutDialog by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(themeColor(appState.localThemeColor))
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Blinq Messenger", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(appState.connectionText, color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.bodySmall)
-            }
-            if (appState.isAuthenticated) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            painter = painterResource(R.drawable.baseline_more_vert_24),
-                            contentDescription = "Menu",
-                            tint = Color.White
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Chats") }, onClick = {
-                            appState.currentScreen = "contacts"
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Find Nearby") }, onClick = {
-                            appState.currentScreen = "search"
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Change Status") }, onClick = {
-                            statusDialog = true
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Personal Message") }, onClick = {
-                            personalDialog = true
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Theme") }, onClick = {
-                            themeDialog = true
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Settings") }, onClick = {
-                            context.startActivity(Intent(context, SettingsActivity::class.java))
-                            menuOpen = false
-                        })
-                        DropdownMenuItem(text = { Text("Reset Local Profile") }, onClick = {
-                            signOutDialog = true
-                            menuOpen = false
-                        })
-                    }
-                }
-            }
+    Box {
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                painter = painterResource(R.drawable.baseline_more_vert_24),
+                contentDescription = "Menu",
+                tint = themeColor(appState.localThemeColor)
+            )
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(text = { Text("Chats") }, onClick = {
+                appState.currentScreen = "contacts"
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Find Nearby") }, onClick = {
+                appState.currentScreen = "search"
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Change Status") }, onClick = {
+                statusDialog = true
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Personal Message") }, onClick = {
+                personalDialog = true
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Theme") }, onClick = {
+                themeDialog = true
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                context.startActivity(Intent(context, SettingsActivity::class.java))
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Reset Local Profile") }, onClick = {
+                signOutDialog = true
+                menuOpen = false
+            })
         }
     }
     if (statusDialog) {
@@ -471,7 +444,7 @@ private fun HomeScreen(appState: BlinqAppState) {
         ChatScreen(appState, selectedPeer)
         return
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ProfilePanel(appState)
         when (appState.currentScreen) {
             "search" -> SearchScreen(appState)
@@ -542,6 +515,7 @@ private fun ProfilePanel(appState: BlinqAppState) {
                     tint = themeColor(appState.localThemeColor)
                 )
             }
+            ProfileMenu(appState)
         }
     }
     if (displayNameDialog) {
@@ -1229,9 +1203,6 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
                     }
                 }
                 if (message.mine) MessageAccentBar(accent)
-            }
-            if (!message.mine && message.status.isNotBlank()) {
-                Text(message.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
             }
         }
     }
