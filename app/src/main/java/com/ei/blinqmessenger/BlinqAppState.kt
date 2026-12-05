@@ -136,12 +136,14 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     }
 
     private fun startPresenceService() {
+        BlinqPresenceService.onTaskRemovedCallback = { stop() }
         runCatching {
             ContextCompat.startForegroundService(appContext, Intent(appContext, BlinqPresenceService::class.java))
         }.onFailure { errorText = "Background presence could not start: " + (it.message ?: "unknown error") }
     }
 
     private fun stopPresenceService() {
+        BlinqPresenceService.onTaskRemovedCallback = null
         appContext.stopService(Intent(appContext, BlinqPresenceService::class.java))
     }
 
