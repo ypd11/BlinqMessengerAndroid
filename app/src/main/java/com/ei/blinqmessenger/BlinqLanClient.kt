@@ -154,7 +154,7 @@ class BlinqLanClient(
         listener.onDisconnected("LAN disconnected.")
     }
 
-    fun setPresence(status: String, personalMessage: String, displayName: String, avatarBase64: String, themeColor: String, searchable: Boolean) {
+    fun setPresence(status: String, personalMessage: String, displayName: String, avatarBase64: String, themeColor: String) {
         localStatus = status.ifBlank { "Available" }
         localPersonalMessage = personalMessage
         localName = displayName.ifBlank { localName }
