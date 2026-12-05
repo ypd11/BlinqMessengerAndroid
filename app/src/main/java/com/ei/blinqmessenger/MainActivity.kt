@@ -170,7 +170,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::appState.isInitialized) appState.reloadBehaviorSettings()
+        if (::appState.isInitialized) {
+            appState.reloadBehaviorSettings()
+            appState.onUserActivity()
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (::appState.isInitialized) appState.onUserActivity()
     }
 
     override fun onDestroy() {
