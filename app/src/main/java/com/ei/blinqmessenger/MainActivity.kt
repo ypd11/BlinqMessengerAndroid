@@ -30,6 +30,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -49,6 +50,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -126,7 +129,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
         setContent {
             val state = remember { BlinqAppState(applicationContext) }
             appState = state
@@ -210,6 +222,7 @@ private fun WelcomeScreen(appState: BlinqAppState) {
                 )
             )
             .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -401,7 +414,7 @@ private fun ProfileMenu(appState: BlinqAppState) {
 private fun AuthScreen(appState: BlinqAppState) {
     var displayName by remember { mutableStateOf("") }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -445,7 +458,7 @@ private fun HomeScreen(appState: BlinqAppState) {
         ChatScreen(appState, selectedPeer)
         return
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         ProfilePanel(appState)
         when (appState.currentScreen) {
             "search" -> SearchScreen(appState)
@@ -831,7 +844,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
             newMessageMarkerCount = 0
         }
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(10.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = appState::closeChat) {
                 Icon(painterResource(R.drawable.baseline_arrow_back_24), contentDescription = "Back", tint = themeColor(peer.themeColor))
