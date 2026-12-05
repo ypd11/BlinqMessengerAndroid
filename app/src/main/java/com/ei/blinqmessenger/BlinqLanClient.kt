@@ -184,12 +184,6 @@ class BlinqLanClient(
         peers[peerId]?.let { listener.onPresence(it.user) }
     }
 
-    fun removeContact(peer: BlinqUser) {
-        // LAN peers are discovered automatically; removing a contact only affects the local UI.
-    }
-
-    fun acceptContact(requestId: String) = Unit
-    fun rejectContact(requestId: String) = Unit
 
     fun sendMessage(peer: BlinqUser, body: String, isHtml: Boolean = false): String {
         val id = UUID.randomUUID().toString()
