@@ -126,8 +126,15 @@ class BlinqLanClient(
         }
 
         thread(name = "Blinq-LAN-Presence", isDaemon = true) {
+            var directPresenceTicks = 0
             while (running && generation == runId) {
-                if (tcpPort > 0 && localStatus != "Invisible") broadcastPresence("hello")
+                if (tcpPort > 0 && localStatus != "Invisible") {
+                    broadcastPresence("hello")
+                    if (++directPresenceTicks >= 5) {
+                        directPresenceTicks = 0
+                        sendDirectPresenceUpdate()
+                    }
+                }
                 val now = System.currentTimeMillis()
                 val expired = peers.values.filter { now - (it.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
                 expired.forEach {
@@ -242,15 +249,17 @@ class BlinqLanClient(
         if (id.isBlank() || id == localId) return
         val port = json.optInt("port")
         if (port !in 1..65535) return
+        val previousUser = peers[id]?.user
+        val peerName = json.optString("name").ifBlank { previousUser?.bestName ?: "Blinq User" }
         val user = BlinqUser(
             id = id,
-            username = json.optString("name"),
-            blinqId = address.hostAddress ?: "LAN device",
-            displayName = json.optString("name").ifBlank { "Blinq User" },
-            status = json.optString("status", "Available"),
-            personalMessage = json.optString("personalMessage"),
-            avatar = json.optString("avatar"),
-            themeColor = json.optString("themeColor"),
+            username = peerName,
+            blinqId = address.hostAddress ?: previousUser?.blinqId ?: "LAN device",
+            displayName = peerName,
+            status = json.optString("status").ifBlank { previousUser?.status ?: "Available" },
+            personalMessage = json.optString("personalMessage").ifBlank { previousUser?.personalMessage.orEmpty() },
+            avatar = json.optString("avatar").ifBlank { previousUser?.avatar.orEmpty() },
+            themeColor = json.optString("themeColor").ifBlank { previousUser?.themeColor.orEmpty() },
             lastSeenAt = System.currentTimeMillis().toString()
         )
         val peer = Peer(user, address, port, json.optInt("protocolVersion", 1))
@@ -290,6 +299,20 @@ class BlinqLanClient(
                 socket.send(DatagramPacket(bytes, bytes.size, destination, 45454))
             }
         }
+    }
+
+    private fun sendDirectPresenceUpdate() {
+        val payload = JSONObject()
+            .put("type", "presenceUpdate")
+            .put("id", localId)
+            .put("name", localName)
+            .put("status", localStatus)
+            .put("personalMessage", localPersonalMessage)
+            .put("themeColor", localTheme)
+            .put("avatar", localAvatar)
+            .put("port", tcpPort)
+            .put("protocolVersion", 3)
+        sendDirect(payload)
     }
 
     private fun sendDirect(payload: JSONObject) {
