@@ -404,7 +404,7 @@ private fun AppHeader(appState: BlinqAppState) {
     if (signOutDialog) {
         AlertDialog(
             onDismissRequest = { signOutDialog = false },
-            title = { Text("Sign out?") },
+            title = { Text("Reset local profile?") },
             text = { Text("Your local profile will be removed from this phone.") },
             confirmButton = {
                 Button(onClick = {
