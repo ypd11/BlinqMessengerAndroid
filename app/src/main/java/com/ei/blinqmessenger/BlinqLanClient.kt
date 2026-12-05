@@ -1,6 +1,7 @@
 package com.ei.blinqmessenger
 
 import android.net.wifi.WifiManager
+import android.util.Log
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import android.util.Base64
@@ -17,6 +18,9 @@ import java.nio.ByteOrder
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
+
+private const val DISCOVERY_TAG = "BlinqDiscovery"
+private fun shortDiscoveryId(value: String): String = value.take(8).ifBlank { "-" }
 
 /**
  * Direct LAN transport compatible with the Windows Blinq Messenger discovery
@@ -98,9 +102,11 @@ class BlinqLanClient(
                 if (!bound) server.bind(InetSocketAddress(0))
                 tcpServer = server
                 tcpPort = server.localPort
+                Log.i(DISCOVERY_TAG, "TCP_LISTENING port=$tcpPort local=${server.inetAddress.hostAddress}")
                 listener.onConnected()
                 while (running && generation == runId) {
                     val socket = server.accept()
+                    Log.i(DISCOVERY_TAG, "TCP_ACCEPT remote=${socket.inetAddress.hostAddress}:${socket.port}")
                     thread(name = "Blinq-LAN-Incoming", isDaemon = true) { readSocket(socket) }
                 }
             } catch (e: Exception) {
@@ -115,14 +121,21 @@ class BlinqLanClient(
                 socket.broadcast = true
                 socket.bind(InetSocketAddress(45454))
                 udpSocket = socket
+                Log.i(DISCOVERY_TAG, "UDP_BOUND local=${socket.localAddress.hostAddress}:${socket.localPort} broadcast=${socket.broadcast} reuse=${socket.reuseAddress}")
                 val buffer = ByteArray(65507)
                 while (running && generation == runId) {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
-                    val json = runCatching { JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8)) }.getOrNull() ?: continue
+                    val json = runCatching { JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8)) }.getOrNull()
+                    if (json == null) {
+                        Log.w(DISCOVERY_TAG, "UDP_INVALID_JSON from=${packet.address.hostAddress} bytes=${packet.length}")
+                        continue
+                    }
+                    Log.i(DISCOVERY_TAG, "UDP_RECEIVED from=${packet.address.hostAddress} bytes=${packet.length} type=${json.optString("type")} id=${shortDiscoveryId(json.optString("id"))} port=${json.optInt("port", -1)}")
                     handlePresence(json, packet.address)
                 }
             } catch (e: Exception) {
+                Log.e(DISCOVERY_TAG, "UDP_LISTENER_FAILED", e)
                 if (running && generation == runId) listener.onError("LAN discovery unavailable: ${e.message ?: "UDP error"}")
             }
         }
@@ -270,17 +283,27 @@ class BlinqLanClient(
             if (departed != null) listener.onPresence(departed.user.copy(status = "Offline"))
             return
         }
-        if (type != "hello" && type != "presenceUpdate" && type != "manualHello") return
+        if (type != "hello" && type != "presenceUpdate" && type != "manualHello") {
+            Log.d(DISCOVERY_TAG, "PRESENCE_IGNORED reason=unsupported_type type=$type from=${address.hostAddress}")
+            return
+        }
         val id = json.optString("id")
-        if (id.isBlank() || id == localId) return
+        if (id.isBlank() || id == localId) {
+            Log.d(DISCOVERY_TAG, "PRESENCE_IGNORED reason=${if (id.isBlank()) "blank_id" else "self"} from=${address.hostAddress}")
+            return
+        }
         val announcedStatus = json.optString("status").ifBlank { "Available" }
         if (announcedStatus == "Invisible") {
+            Log.i(DISCOVERY_TAG, "PRESENCE_INVISIBLE id=${shortDiscoveryId(id)} from=${address.hostAddress}")
             val departed = peers.remove(id)
             if (departed != null) listener.onPresence(departed.user.copy(status = "Offline"))
             return
         }
         val port = json.optInt("port")
-        if (port !in 1..65535) return
+        if (port !in 1..65535) {
+            Log.w(DISCOVERY_TAG, "PRESENCE_REJECTED reason=invalid_port id=${shortDiscoveryId(id)} port=$port from=${address.hostAddress}")
+            return
+        }
         val previousUser = peers[id]?.user
         val peerName = json.optString("name").ifBlank { previousUser?.bestName ?: "Blinq User" }
         val user = BlinqUser(
@@ -296,6 +319,7 @@ class BlinqLanClient(
         )
         val peer = Peer(user, address, port, json.optInt("protocolVersion", 1))
         val isNewPeer = peers.put(id, peer) == null
+        Log.i(DISCOVERY_TAG, "PRESENCE_ACCEPTED new=$isNewPeer type=$type id=${shortDiscoveryId(id)} name=${peerName.take(32)} from=${address.hostAddress} tcpPort=$port protocol=${peer.protocolVersion}")
         listener.onPresence(user)
 
         // Reply directly to a newly discovered hello. This makes discovery
@@ -335,15 +359,25 @@ class BlinqLanClient(
             val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
             while (interfaces.hasMoreElements()) {
                 val networkInterface = interfaces.nextElement()
-                if (!networkInterface.isUp || networkInterface.isLoopback) continue
                 val addresses = networkInterface.interfaceAddresses
+                val detail = addresses.joinToString(";") { entry -> "${entry.address.hostAddress}->${entry.broadcast?.hostAddress ?: "no-broadcast"}" }
+                Log.i(DISCOVERY_TAG, "UDP_INTERFACE name=${networkInterface.name} up=${networkInterface.isUp} loopback=${networkInterface.isLoopback} addresses=$detail")
+                if (!networkInterface.isUp || networkInterface.isLoopback) continue
                 for (entry in addresses) entry.broadcast?.let { destinations.add(it) }
             }
         }
-        val socket = udpSocket ?: return
+        val socket = udpSocket
+        if (socket == null) {
+            Log.w(DISCOVERY_TAG, "UDP_SEND_SKIPPED reason=socket_not_bound type=$type bytes=${bytes.size} tcpPort=$tcpPort")
+            return
+        }
+        Log.i(DISCOVERY_TAG, "UDP_BROADCAST type=$type bytes=${bytes.size} destinations=${destinations.joinToString(",") { it.hostAddress }}")
         for (destination in destinations) {
             runCatching {
                 socket.send(DatagramPacket(bytes, bytes.size, destination, 45454))
+                Log.d(DISCOVERY_TAG, "UDP_SENT type=$type destination=${destination.hostAddress}:45454 bytes=${bytes.size}")
+            }.onFailure {
+                Log.e(DISCOVERY_TAG, "UDP_SEND_FAILED type=$type destination=${destination.hostAddress}:45454 bytes=${bytes.size} error=${it.message}", it)
             }
         }
     }
@@ -404,6 +438,7 @@ class BlinqLanClient(
                     val data = ByteArray(size)
                     if (readFully(input, data) == null) break
                     val json = runCatching { JSONObject(String(data, Charsets.UTF_8)) }.getOrNull() ?: continue
+                    Log.i(DISCOVERY_TAG, "TCP_FRAME_RECEIVED from=${client.inetAddress.hostAddress}:${client.port} bytes=$size type=${json.optString("type")} id=${shortDiscoveryId(json.optString("id"))}")
                     handlePayload(json, client.inetAddress)
                 }
             } catch (_: Exception) {
