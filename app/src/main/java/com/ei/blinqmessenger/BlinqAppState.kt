@@ -389,11 +389,11 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         saveBlockedPeers()
     }
 
- {
+    private fun clearError() {
         errorText = ""
     }
 
-(next: List<BlinqUser>) {
+    private fun replaceContacts(next: List<BlinqUser>) {
         contacts.clear()
         contacts.addAll(next.sortedWith(compareByDescending<BlinqUser> { it.status == "Available" }.thenBy { it.bestName.lowercase() }))
         if (selectedPeerId != null && (isBlocked(selectedPeerId.orEmpty()) || visibleContacts.none { it.id == selectedPeerId })) {
