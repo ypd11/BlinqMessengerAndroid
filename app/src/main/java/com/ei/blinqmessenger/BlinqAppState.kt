@@ -413,10 +413,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         saveBlockedPeers()
     }
 
-    companion object {
-        private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
-    }
-
     private fun clearError() {
         errorText = ""
     }
@@ -761,6 +757,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     }
 
     companion object {
+        private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
         const val NOTIFICATION_CHANNEL_ID = "blinq_messages"
         const val PREFS_NAME = "blinq_android"
         const val KEY_SHOW_NOTIFICATIONS = "showNotifications"
