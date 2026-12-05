@@ -2,7 +2,6 @@ package com.ei.blinqmessenger
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,7 +61,7 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(BlinqAppState.PREFS_NAME, Context.MODE_PRIVATE) }
-    val theme = appThemeColor(prefs.getString("theme", "#1d9bf0").orEmpty())
+    val theme = MaterialTheme.colorScheme.primary
     var showNotifications by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_SHOW_NOTIFICATIONS, true)) }
     var directMessageNotifications by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_DIRECT_MESSAGE_NOTIFICATIONS, true)) }
     var openChatOnMessage by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_OPEN_CHAT_ON_MESSAGE, false)) }
@@ -89,12 +88,12 @@ private fun SettingsScreen(onBack: () -> Unit) {
             }
         }
     ) { innerPadding ->
-        Surface(Modifier.fillMaxSize().padding(innerPadding), color = appThemeSoftColor(theme)) {
+        Surface(Modifier.fillMaxSize().padding(innerPadding), color = MaterialTheme.colorScheme.background) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     InfoCard("Local Network") {
-                        Text("Blinq Messenger discovers nearby devices and sends messages directly over your Wi-Fi network. No Blinq account, VPS, cloud relay, or push service is used.", color = Color(0xFF475569))
-                        Text("Your phone and the other device must be connected to the same local network. Guest Wi-Fi or access-point isolation can prevent devices from seeing each other.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("Blinq Messenger discovers nearby devices and sends messages directly over your Wi-Fi network. No Blinq account, VPS, cloud relay, or push service is used.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Your phone and the other device must be connected to the same local network. Guest Wi-Fi or access-point isolation can prevent devices from seeing each other.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 item {
@@ -143,7 +142,7 @@ private fun PreferenceSwitch(title: String, subtitle: String, checked: Boolean, 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+            Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.width(10.dp))
@@ -153,18 +152,11 @@ private fun PreferenceSwitch(title: String, subtitle: String, checked: Boolean, 
 
 @Composable
 private fun InfoCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(8.dp)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF0F2748))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             content()
         }
     }
 }
 
-private fun appThemeColor(value: String): Color {
-    return runCatching { Color(AndroidColor.parseColor(value.ifBlank { "#1d9bf0" })) }.getOrDefault(Color(0xFF1D9BF0))
-}
-
-private fun appThemeSoftColor(color: Color): Color {
-    return Color(red = color.red * 0.08f + 0.92f, green = color.green * 0.08f + 0.92f, blue = color.blue * 0.08f + 0.92f, alpha = 1f)
-}
