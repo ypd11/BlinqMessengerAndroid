@@ -1189,20 +1189,6 @@ private fun SearchResultRow(user: BlinqUser, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun ContactRequestRow(request: ContactRequest, onAccept: (ContactRequest) -> Unit, onReject: (ContactRequest) -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)), shape = RoundedCornerShape(8.dp)) {
-        Column(Modifier.padding(12.dp)) {
-            Text("${request.fromUser.bestName} wants to add you.", fontWeight = FontWeight.Bold)
-            Text(request.fromUser.status, color = statusColor(request.fromUser.status))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAccept(request) }) { Text("Accept") }
-                OutlinedButton(onClick = { onReject(request) }) { Text("Reject") }
-            }
-        }
-    }
-}
-
-@Composable
 private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
     val horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start
     Row(
