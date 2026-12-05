@@ -124,7 +124,12 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
             return
         }
         val id = prefs.getString("localId", "").orEmpty().ifBlank { UUID.randomUUID().toString() }
-        prefs.edit().putString("localId", id).putString("localName", cleaned).apply()
+        prefs.edit()
+            .putString("localId", id)
+            .putString("localName", cleaned)
+            .putString("status", "Available")
+            .putString("personalMessage", "Hi, let's chat!")
+            .apply()
         self = BlinqUser(
             id = id,
             username = cleaned,
