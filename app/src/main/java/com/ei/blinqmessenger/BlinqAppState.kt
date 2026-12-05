@@ -76,7 +76,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private var pendingPeerToOpen: String? = null
 
     val contacts = mutableStateListOf<BlinqUser>()
-    val contactRequests = mutableStateListOf<ContactRequest>()
     val searchResults = mutableStateListOf<SearchResult>()
     val messagesByPeer = mutableStateMapOf<String, MutableList<ChatMessage>>()
     val typingPeers = mutableStateMapOf<String, Boolean>()
@@ -147,7 +146,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         connectionText = "Disconnected"
         self = BlinqUser()
         contacts.clear()
-        contactRequests.clear()
         searchResults.clear()
         messagesByPeer.clear()
         unreadCounts.clear()
@@ -230,16 +228,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     fun addContact(blinqId: String) {
         clearError()
         client.addContact(blinqId)
-    }
-
-    fun accept(request: ContactRequest) {
-        client.acceptContact(request.id)
-        contactRequests.removeAll { it.id == request.id }
-    }
-
-    fun reject(request: ContactRequest) {
-        client.rejectContact(request.id)
-        contactRequests.removeAll { it.id == request.id }
     }
 
     fun openChat(peer: BlinqUser) {
@@ -412,18 +400,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         val byId = contacts.associateBy { it.id }.toMutableMap()
         next.forEach { byId[it.id] = it }
         replaceContacts(byId.values.toList())
-    }
-
-    private fun replaceRequests(next: List<ContactRequest>) {
-        contactRequests.clear()
-        contactRequests.addAll(next)
-    }
-
-    private fun mergeRequests(next: List<ContactRequest>) {
-        if (next.isEmpty()) return
-        val byId = contactRequests.associateBy { it.id }.toMutableMap()
-        next.forEach { byId[it.id] = it }
-        replaceRequests(byId.values.toList())
     }
 
     private fun appendMessage(message: ChatMessage) {
