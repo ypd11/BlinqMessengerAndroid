@@ -178,7 +178,7 @@ private fun BlockedUserRow(user: BlockedUserEntry, onUnblock: () -> Unit) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(user.name, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(user.blinqId, color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("LAN address: ${user.blinqId}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             OutlinedButton(onClick = onUnblock) {
                 Text("Unblock")
@@ -211,14 +211,7 @@ private fun Set<String>.toStoredMap(): Map<String, String> {
 }
 
 private fun blockedBlinqId(peerId: String, name: String, savedBlinqId: String): String {
-    if (savedBlinqId.isNotBlank()) return savedBlinqId
-    if (name.contains("@")) return name
-    val normalized = name.trim().lowercase()
-    return if (normalized.matches(Regex("[a-z0-9._-]{2,32}"))) {
-        "$normalized@blinqm.net"
-    } else {
-        peerId
-    }
+    return savedBlinqId.ifBlank { "LAN device" }
 }
 
 private fun appThemeColor(value: String): Color {
