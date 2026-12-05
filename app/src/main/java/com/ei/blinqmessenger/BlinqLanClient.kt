@@ -136,7 +136,7 @@ class BlinqLanClient(
             while (running) {
                 if (tcpPort > 0) broadcastPresence("hello")
                 val now = System.currentTimeMillis()
-                peers.entries.removeIf { now - it.value.user.lastSeenAt.toLongOrNull().orEmpty().toLong() > 45_000L }
+                peers.entries.removeIf { now - (it.value.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
             }
         }
