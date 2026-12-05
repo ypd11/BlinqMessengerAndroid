@@ -8,15 +8,23 @@ import androidx.compose.ui.graphics.Color
 private val LightColorScheme = lightColorScheme(
     primary = BlinqBlue,
     onPrimary = Color.White,
+    primaryContainer = BlinqBlueLight,
+    onPrimaryContainer = BlinqInk,
     secondary = BlinqBlueLight,
     onSecondary = BlinqInk,
+    secondaryContainer = Color(0xFFEAF2FB),
+    onSecondaryContainer = BlinqInk,
     tertiary = BlinqMuted,
     background = BlinqPage,
     onBackground = BlinqInk,
     surface = BlinqSurface,
     onSurface = BlinqInk,
     surfaceVariant = Color(0xFFEAF2FB),
-    onSurfaceVariant = BlinqMuted
+    onSurfaceVariant = BlinqMuted,
+    outline = Color(0xFFCBD5E1),
+    outlineVariant = Color(0xFFE2E8F0),
+    error = Color(0xFFB91C1C),
+    onError = Color.White
 )
 
 @Composable
@@ -28,9 +36,12 @@ fun BlinqMessengerTheme(
     MaterialTheme(
         colorScheme = LightColorScheme.copy(
             primary = primary,
+            onPrimary = Color.White,
             secondary = lightThemeColor(primary),
             primaryContainer = lightThemeColor(primary),
-            surfaceVariant = lightThemeColor(primary)
+            onPrimaryContainer = BlinqInk,
+            surfaceVariant = lightThemeColor(primary),
+            outline = primary.copy(alpha = 0.42f)
         ),
         typography = Typography,
         content = content
