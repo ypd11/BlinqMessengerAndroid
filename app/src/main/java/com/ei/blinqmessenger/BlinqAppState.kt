@@ -34,6 +34,11 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private val chatHistoryFile = File(appContext.filesDir, "blinq_chat_history.json")
     private val mainHandler = Handler(Looper.getMainLooper())
     private val client = BlinqLanClient(this, appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private var stopped = false
+    private val idleTimeoutRunnable = Runnable {
+        if (isAuthenticated && self.status == "Available") client.setIdle(true)
+    }
     private val soundPool = SoundPool.Builder().setMaxStreams(3).build()
     private val whistleSoundId = soundPool.load(appContext, R.raw.whistle, 1)
     private val chatSentSoundId = soundPool.load(appContext, R.raw.chat_sent, 1)
@@ -107,14 +112,37 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
                 avatar = localAvatarBase64,
                 themeColor = localThemeColor
             )
+            startPresenceService()
             client.start(savedId, savedName, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
+            onUserActivity()
         }
         isRestoringSession = false
     }
 
     fun stop() {
+        if (stopped) return
+        stopped = true
+        idleHandler.removeCallbacks(idleTimeoutRunnable)
         client.disconnect()
+        stopPresenceService()
         soundPool.release()
+    }
+
+    fun onUserActivity() {
+        if (!isAuthenticated) return
+        idleHandler.removeCallbacks(idleTimeoutRunnable)
+        client.setIdle(false)
+        if (self.status == "Available") idleHandler.postDelayed(idleTimeoutRunnable, IDLE_TIMEOUT_MS)
+    }
+
+    private fun startPresenceService() {
+        runCatching {
+            ContextCompat.startForegroundService(appContext, Intent(appContext, BlinqPresenceService::class.java))
+        }.onFailure { errorText = "Background presence could not start: " + (it.message ?: "unknown error") }
+    }
+
+    private fun stopPresenceService() {
+        appContext.stopService(Intent(appContext, BlinqPresenceService::class.java))
     }
 
     fun createLocalProfile(displayName: String) {
@@ -140,7 +168,9 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
             themeColor = localThemeColor
         )
         errorText = ""
+        startPresenceService()
         client.start(id, cleaned, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
+        onUserActivity()
     }
 
     fun signOut() {
@@ -156,7 +186,9 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         typingPeers.clear()
         pendingReadReceipts.clear()
         selectedPeerId = null
+        idleHandler.removeCallbacks(idleTimeoutRunnable)
         client.disconnect()
+        stopPresenceService()
     }
 
     fun reloadBehaviorSettings() {
@@ -172,6 +204,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         self = self.copy(status = status, personalMessage = personalMessage, avatar = localAvatarBase64, themeColor = localThemeColor)
         prefs.edit().putString("status", status).putString("personalMessage", personalMessage).apply()
         client.setPresence(status, personalMessage, self.displayName, localAvatarBase64, localThemeColor)
+        onUserActivity()
     }
 
     fun setDisplayName(displayName: String) {
@@ -376,6 +409,10 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
             errorText = "${peer.bestName} blocked."
         }
         saveBlockedPeers()
+    }
+
+    companion object {
+        private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
     }
 
     private fun clearError() {
