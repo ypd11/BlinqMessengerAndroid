@@ -155,7 +155,6 @@ class BlinqLanClient(
     }
 
     fun setPresence(status: String, personalMessage: String, displayName: String, avatarBase64: String, themeColor: String) {
-        val wasInvisible = localStatus == "Invisible"
         localStatus = status.ifBlank { "Available" }
         localPersonalMessage = personalMessage
         localName = displayName.ifBlank { localName }
