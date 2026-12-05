@@ -804,7 +804,7 @@ private fun ContactsScreen(appState: BlinqAppState) {
                 Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (appState.visibleContacts.isEmpty()) {
                         Text(
-                            "No contacts yet. Use Menu > Find Nearby to search for people who are not already in your contacts.",
+                            "No nearby devices yet. Make sure your phone and the other device are connected to the same Wi-Fi network.",
                             color = Color(0xFF64748B),
                             modifier = Modifier.padding(12.dp)
                         )
@@ -945,7 +945,6 @@ private fun ContactGroupHeader(title: String, collapsed: Boolean, theme: String,
 
 @Composable
 private fun SearchScreen(appState: BlinqAppState) {
-    var manualId by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     fun submitSearch() {
         appState.search(appState.searchQuery)
@@ -964,16 +963,12 @@ private fun SearchScreen(appState: BlinqAppState) {
                 keyboardActions = KeyboardActions(onSearch = { submitSearch() })
             )
         }
-        items(appState.searchResults, key = { it.user.id }) { result -> SearchResultRow(result.user) { appState.addContact(result.user.blinqId) } }
-        item {
-            Text("Nearby devices", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(manualId, { manualId = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("username@blinqm.net") })
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = { appState.addContact(manualId) }) { Text("Add") }
-            }
+        items(appState.searchResults, key = { it.user.id }) { result ->
+            SearchResultRow(result.user) { appState.addContact(result.user.id) }
         }
-        if (appState.errorText.isNotBlank()) item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
+        if (appState.errorText.isNotBlank()) {
+            item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
+        }
     }
 }
 
