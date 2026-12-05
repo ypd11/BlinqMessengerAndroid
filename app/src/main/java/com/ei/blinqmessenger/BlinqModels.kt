@@ -15,11 +15,6 @@ data class BlinqUser(
         get() = displayName.ifBlank { blinqId.ifBlank { username.ifBlank { "Blinq user" } } }
 }
 
-data class ContactRequest(
-    val id: String,
-    val fromUser: BlinqUser
-)
-
 data class ChatMessage(
     val id: String,
     val peerId: String,
