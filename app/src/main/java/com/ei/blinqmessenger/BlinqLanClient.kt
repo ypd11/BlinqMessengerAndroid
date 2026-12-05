@@ -51,6 +51,7 @@ class BlinqLanClient(
     @Volatile private var localId = ""
     @Volatile private var localName = "Blinq User"
     @Volatile private var localStatus = "Available"
+    @Volatile private var localIdle = false
     @Volatile private var localPersonalMessage = ""
     @Volatile private var localAvatar = ""
     @Volatile private var localTheme = "#1d9bf0"
@@ -64,6 +65,7 @@ class BlinqLanClient(
         localId = id.ifBlank { UUID.randomUUID().toString() }
         localName = name.ifBlank { "Blinq User" }
         localStatus = status.ifBlank { "Available" }
+        localIdle = false
         localPersonalMessage = personalMessage
         localAvatar = avatar
         localTheme = theme.ifBlank { "#1d9bf0" }
@@ -190,7 +192,7 @@ class BlinqLanClient(
                 .put("type", "presenceUpdate")
                 .put("id", localId)
                 .put("name", localName)
-                .put("status", localStatus)
+                .put("status", effectiveLocalStatus())
                 .put("personalMessage", localPersonalMessage)
                 .put("themeColor", localTheme)
                 .put("avatar", localAvatar)
@@ -198,6 +200,16 @@ class BlinqLanClient(
                 .put("protocolVersion", 3))
         }
     }
+
+    fun setIdle(idle: Boolean) {
+        if (localStatus != "Available" || localIdle == idle) return
+        localIdle = idle
+        broadcastPresence("hello")
+        sendDirectPresenceUpdate()
+    }
+
+    private fun effectiveLocalStatus(): String =
+        if (localIdle && localStatus == "Available") "Idle" else localStatus
 
     fun searchUsers(query: String) {
         val needle = query.trim()
@@ -261,6 +273,12 @@ class BlinqLanClient(
         if (type != "hello" && type != "presenceUpdate" && type != "manualHello") return
         val id = json.optString("id")
         if (id.isBlank() || id == localId) return
+        val announcedStatus = json.optString("status").ifBlank { "Available" }
+        if (announcedStatus == "Invisible") {
+            val departed = peers.remove(id)
+            if (departed != null) listener.onPresence(departed.user.copy(status = "Offline"))
+            return
+        }
         val port = json.optInt("port")
         if (port !in 1..65535) return
         val previousUser = peers[id]?.user
@@ -270,7 +288,7 @@ class BlinqLanClient(
             username = peerName,
             blinqId = address.hostAddress ?: previousUser?.blinqId ?: "LAN device",
             displayName = peerName,
-            status = json.optString("status").ifBlank { previousUser?.status ?: "Available" },
+            status = announcedStatus,
             personalMessage = json.optString("personalMessage").ifBlank { previousUser?.personalMessage.orEmpty() },
             avatar = json.optString("avatar").ifBlank { previousUser?.avatar.orEmpty() },
             themeColor = json.optString("themeColor").ifBlank { previousUser?.themeColor.orEmpty() },
