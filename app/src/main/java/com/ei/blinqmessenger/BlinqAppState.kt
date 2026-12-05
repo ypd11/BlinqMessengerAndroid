@@ -82,6 +82,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     val unreadCounts = mutableStateMapOf<String, Int>()
     val blockedPeerIds = mutableStateListOf<String>()
     private val pendingReadReceipts = mutableMapOf<String, MutableSet<String>>()
+    private val hiddenPeerIds = mutableSetOf<String>()
 
     val isAuthenticated: Boolean
         get() = self.id.isNotBlank()
@@ -225,9 +226,11 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         prefs.edit().putBoolean(KEY_HAS_SEEN_WELCOME, true).apply()
     }
 
-    fun addContact(blinqId: String) {
+    fun addContact(peerId: String) {
         clearError()
-        client.addContact(blinqId)
+        hiddenPeerIds.remove(peerId)
+        prefs.edit().putStringSet(KEY_HIDDEN_PEERS, hiddenPeerIds.toSet()).apply()
+        client.addContact(peerId)
     }
 
     fun openChat(peer: BlinqUser) {
@@ -266,7 +269,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
 
     fun deleteContact(peer: BlinqUser) {
         clearError()
-        client.removeContact(peer)
+        hiddenPeerIds.add(peer.id)
+        prefs.edit().putStringSet(KEY_HIDDEN_PEERS, hiddenPeerIds.toSet()).apply()
         contacts.removeAll { it.id == peer.id }
         searchResults.removeAll { it.user.id == peer.id }
         messagesByPeer.remove(peer.id)
@@ -536,6 +540,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private fun reloadBlockedPeers() {
         blockedPeerIds.clear()
         blockedPeerIds.addAll(prefs.getStringSet(KEY_BLOCKED_PEERS, emptySet()).orEmpty())
+        hiddenPeerIds.clear()
+        hiddenPeerIds.addAll(prefs.getStringSet(KEY_HIDDEN_PEERS, emptySet()).orEmpty())
         if (selectedPeerId != null && isBlocked(selectedPeerId.orEmpty())) {
             selectedPeerId = null
         }
@@ -620,7 +626,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     override fun onPresence(user: BlinqUser) = onMain {
         if (user.id == self.id) {
             self = user
-        } else {
+        } else if (!hiddenPeerIds.contains(user.id)) {
             mergeContacts(listOf(user))
         }
     }
@@ -729,6 +735,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         const val KEY_BLOCKED_PEERS = "blockedPeers"
         const val KEY_BLOCKED_PEER_NAMES = "blockedPeerNames"
         const val KEY_BLOCKED_PEER_BLINQ_IDS = "blockedPeerBlinqIds"
+        const val KEY_HIDDEN_PEERS = "hiddenPeers"
         const val KEY_HAS_SEEN_WELCOME = "hasSeenWelcome"
     }
 }
