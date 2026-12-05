@@ -140,7 +140,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         client.start(id, cleaned, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
     }
 
- {
+    fun signOut() {
         prefs.edit().remove("localId").remove("localName").apply()
         isRestoringSession = false
         isSocketReady = false
