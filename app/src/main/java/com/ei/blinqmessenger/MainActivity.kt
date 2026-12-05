@@ -1159,7 +1159,7 @@ private fun ContactInfoDialog(peer: BlinqUser, isBlocked: Boolean, onDismiss: ()
         title = { Text(peer.bestName) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("Blinq ID: ${peer.blinqId.ifBlank { peer.username }}", color = Color(0xFF334155))
+                Text("LAN address: ${peer.blinqId.ifBlank { "Local device" }}", color = Color(0xFF334155))
                 Text("Status: ${peer.status}", color = statusColor(peer.status), fontWeight = FontWeight.SemiBold)
                 if (!isOfflineStatus(peer.status) && peer.personalMessage.isNotBlank()) {
                     Text("Personal message: ${peer.personalMessage}", color = Color(0xFF334155))
@@ -1187,7 +1187,7 @@ private fun SearchResultRow(user: BlinqUser, onAdd: () -> Unit) {
                 Text(user.bestName, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                 Text(user.status, color = statusColor(user.status))
             }
-            Button(onClick = onAdd) { Text("Add") }
+            Button(onClick = onAdd) { Text("Chat") }
         }
     }
 }
