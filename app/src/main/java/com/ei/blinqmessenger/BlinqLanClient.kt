@@ -30,9 +30,6 @@ class BlinqLanClient(
         fun onConnecting()
         fun onConnected()
         fun onDisconnected(reason: String)
-        fun onAuthenticated(token: String, user: BlinqUser, contacts: List<BlinqUser>, requests: List<ContactRequest>)
-        fun onContacts(contacts: List<BlinqUser>, requests: List<ContactRequest>)
-        fun onContactRequest(request: ContactRequest)
         fun onPresence(user: BlinqUser)
         fun onSearchResults(query: String, results: List<SearchResult>)
         fun onMessage(peer: BlinqUser?, peerId: String, senderName: String, body: String, messageId: String, isHtml: Boolean)
@@ -41,13 +38,6 @@ class BlinqLanClient(
         fun onReceipt(peerId: String, messageId: String, status: String)
         fun onTyping(peerId: String, isTyping: Boolean)
         fun onBuzz(peerId: String, senderName: String)
-        fun onPushTokenRegistered()
-        fun onPasswordChanged()
-        fun onRecoveryEmailSet()
-        fun onPasswordResetRequested()
-        fun onPasswordReset()
-        fun onFeedbackSent()
-        fun onAccountDeleted()
         fun onError(message: String)
     }
 
