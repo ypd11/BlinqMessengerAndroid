@@ -147,6 +147,20 @@ class BlinqLanClient(
 
     fun disconnect() {
         if (!running) return
+
+        // Tell every known peer directly before closing sockets. UDP is sent
+        // as well for devices that have not completed discovery yet.
+        val offline = JSONObject()
+            .put("type", "presenceBye")
+            .put("id", localId)
+        peers.values.toList().forEach { peer ->
+            runCatching {
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(peer.address, peer.port), 500)
+                    writeFrame(socket, offline)
+                }
+            }
+        }
         broadcastPresence("bye")
         running = false
         generation += 1
@@ -263,8 +277,23 @@ class BlinqLanClient(
             lastSeenAt = System.currentTimeMillis().toString()
         )
         val peer = Peer(user, address, port, json.optInt("protocolVersion", 1))
-        peers[id] = peer
+        val isNewPeer = peers.put(id, peer) == null
         listener.onPresence(user)
+
+        // Reply directly to a newly discovered hello. This makes discovery
+        // bidirectional even when the LAN drops one side's UDP broadcast.
+        if (type == "hello" && isNewPeer) {
+            sendTo(id, JSONObject()
+                .put("type", "presenceUpdate")
+                .put("id", localId)
+                .put("name", localName)
+                .put("status", localStatus)
+                .put("personalMessage", localPersonalMessage)
+                .put("themeColor", localTheme)
+                .put("avatar", localAvatar)
+                .put("port", tcpPort)
+                .put("protocolVersion", 3))
+        }
     }
 
     private fun broadcastPresence(type: String) {
