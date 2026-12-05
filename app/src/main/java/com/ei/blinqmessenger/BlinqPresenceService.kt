@@ -42,7 +42,13 @@ class BlinqPresenceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        onTaskRemovedCallback?.invoke()
+        super.onTaskRemoved(rootIntent)
+        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -71,6 +77,9 @@ class BlinqPresenceService : Service() {
     }
 
     companion object {
+        @Volatile
+        var onTaskRemovedCallback: (() -> Unit)? = null
+
         private const val CHANNEL_ID = "blinq_lan_presence"
         private const val NOTIFICATION_ID = 45454
     }
