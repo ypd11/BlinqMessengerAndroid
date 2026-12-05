@@ -22,17 +22,18 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
+import android.net.wifi.WifiManager
 
-class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
+class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("blinq_android", Context.MODE_PRIVATE)
     private val chatHistoryFile = File(appContext.filesDir, "blinq_chat_history.json")
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val client = BlinqRelayClient(this)
+    private val client = BlinqLanClient(this, appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
     private val soundPool = SoundPool.Builder().setMaxStreams(3).build()
     private val whistleSoundId = soundPool.load(appContext, R.raw.whistle, 1)
     private val chatSentSoundId = soundPool.load(appContext, R.raw.chat_sent, 1)
@@ -50,11 +51,11 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
         private set
     var isSocketReady by mutableStateOf(false)
         private set
-    var authToken by mutableStateOf(prefs.getString("token", "").orEmpty())
+    var authToken by mutableStateOf("")
         private set
     var hasSeenWelcome by mutableStateOf(prefs.getBoolean(KEY_HAS_SEEN_WELCOME, authToken.isNotBlank()))
         private set
-    var isRestoringSession by mutableStateOf(authToken.isNotBlank())
+    var isRestoringSession by mutableStateOf(false)
         private set
     var self by mutableStateOf(BlinqUser())
         private set
@@ -100,14 +101,25 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
         get() = selectedPeerId?.let { id -> visibleContacts.firstOrNull { it.id == id } }
 
     fun start() {
-        shouldReconnect = true
-        mainHandler.removeCallbacks(reconnectRunnable)
+        shouldReconnect = false
         reloadBehaviorSettings()
         reloadBlockedPeers()
         loadLocalMessages()
-        refreshPushToken()
-        isRestoringSession = authToken.isNotBlank()
-        client.connect("66.154.104.66", 45476)
+        val savedId = prefs.getString("localId", "").orEmpty()
+        val savedName = prefs.getString("localName", "").orEmpty()
+        if (savedId.isNotBlank() && savedName.isNotBlank()) {
+            self = BlinqUser(
+                id = savedId,
+                username = savedName,
+                displayName = savedName,
+                status = prefs.getString("status", "Available").orEmpty(),
+                personalMessage = prefs.getString("personalMessage", "").orEmpty(),
+                avatar = localAvatarBase64,
+                themeColor = localThemeColor
+            )
+            client.start(savedId, savedName, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
+        }
+        isRestoringSession = false
     }
 
     fun stop() {
@@ -117,24 +129,38 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
         soundPool.release()
     }
 
-    fun login(username: String, password: String) {
-        clearError()
-        ensureConnection()
-        client.login(username, password)
+    fun createLocalProfile(displayName: String) {
+        val cleaned = displayName.trim().take(60)
+        if (cleaned.isBlank()) {
+            errorText = "Enter a display name."
+            return
+        }
+        val id = prefs.getString("localId", "").orEmpty().ifBlank { UUID.randomUUID().toString() }
+        prefs.edit().putString("localId", id).putString("localName", cleaned).apply()
+        self = BlinqUser(
+            id = id,
+            username = cleaned,
+            displayName = cleaned,
+            status = "Available",
+            personalMessage = "Hi, let's chat!",
+            avatar = localAvatarBase64,
+            themeColor = localThemeColor
+        )
+        errorText = ""
+        client.start(id, cleaned, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
     }
 
-    fun signUp(username: String, password: String, displayName: String, email: String) {
-        clearError()
-        ensureConnection()
-        client.signUp(username, password, displayName, email)
-    }
+    fun login(username: String, password: String) = createLocalProfile(username)
+
+    fun signUp(username: String, password: String, displayName: String, email: String) = createLocalProfile(displayName.ifBlank { username })
 
     fun signOut() {
         shouldReconnect = false
         mainHandler.removeCallbacks(reconnectRunnable)
-        prefs.edit().remove("token").apply()
-        authToken = ""
+        prefs.edit().remove("localId").remove("localName").apply()
         isRestoringSession = false
+        isSocketReady = false
+        connectionText = "Disconnected"
         self = BlinqUser()
         contacts.clear()
         contactRequests.clear()
@@ -145,7 +171,6 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
         pendingReadReceipts.clear()
         selectedPeerId = null
         client.disconnect()
-        start()
     }
 
     fun reloadBehaviorSettings() {
@@ -166,13 +191,16 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
     fun setPresence(status: String, personalMessage: String, searchable: Boolean = this.searchable) {
         this.searchable = searchable
         prefs.edit().putBoolean("searchable", searchable).apply()
+        self = self.copy(status = status, personalMessage = personalMessage, avatar = localAvatarBase64, themeColor = localThemeColor)
+        prefs.edit().putString("status", status).putString("personalMessage", personalMessage).apply()
         client.setPresence(status, personalMessage, self.displayName, localAvatarBase64, localThemeColor, searchable)
     }
 
     fun setDisplayName(displayName: String) {
         val cleaned = displayName.trim().take(60)
         if (cleaned.isNotEmpty()) {
-            self = self.copy(displayName = cleaned)
+            self = self.copy(displayName = cleaned, username = cleaned)
+            prefs.edit().putString("localName", cleaned).apply()
             client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, cleaned, localAvatarBase64, localThemeColor, searchable)
         }
     }
@@ -527,25 +555,9 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
         soundPool.play(chatReceivedSoundId, 1f, 1f, 1, 0, 1f)
     }
 
-    private fun refreshPushToken() {
-        FirebaseMessaging.getInstance().token
-            .addOnSuccessListener { token: String ->
-                if (token.isBlank()) return@addOnSuccessListener
-                prefs.edit()
-                    .putString(KEY_PUSH_TOKEN, token)
-                    .putBoolean(KEY_PUSH_TOKEN_DIRTY, true)
-                    .apply()
-                registerPushTokenIfReady()
-            }
-    }
+    private fun refreshPushToken() = Unit
 
-    private fun registerPushTokenIfReady() {
-        if (!isAuthenticated || !isSocketReady) return
-        val token = prefs.getString(KEY_PUSH_TOKEN, "").orEmpty()
-        if (token.isBlank()) return
-        if (!prefs.getBoolean(KEY_PUSH_TOKEN_DIRTY, true)) return
-        client.registerPushToken(token)
-    }
+    private fun registerPushTokenIfReady() = Unit
 
     private fun canSendTo(peer: BlinqUser): Boolean {
         if (!isBlocked(peer.id)) return true
@@ -670,30 +682,18 @@ class BlinqAppState(context: Context) : BlinqRelayClient.Listener {
     }
 
     override fun onConnected() = onMain {
-        mainHandler.removeCallbacks(reconnectRunnable)
-        reconnectAttempts = 0
         isConnecting = false
         isSocketReady = true
-        connectionText = "Connected"
-        if (authToken.isNotBlank()) {
-            isRestoringSession = true
-            client.resume(authToken)
-        } else {
-            isRestoringSession = false
-        }
+        isRestoringSession = false
+        connectionText = "LAN ready"
+        client.setPresence(self.status.ifBlank { "Available" }, self.personalMessage, self.displayName, localAvatarBase64, localThemeColor, searchable)
     }
 
     override fun onDisconnected(reason: String) = onMain {
         isConnecting = false
         isSocketReady = false
-        if (shouldReconnect) {
-            isRestoringSession = authToken.isNotBlank()
-            connectionText = "Reconnecting..."
-            scheduleReconnect()
-        } else {
-            isRestoringSession = false
-            connectionText = "Disconnected"
-        }
+        isRestoringSession = false
+        connectionText = "LAN disconnected"
     }
 
     private fun scheduleReconnect() {
