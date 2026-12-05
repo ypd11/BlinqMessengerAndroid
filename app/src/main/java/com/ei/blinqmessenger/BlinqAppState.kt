@@ -39,11 +39,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private val chatSentSoundId = soundPool.load(appContext, R.raw.chat_sent, 1)
     private val chatReceivedSoundId = soundPool.load(appContext, R.raw.chat_received, 1)
     private val notificationManager = NotificationManagerCompat.from(appContext)
-    private var shouldReconnect = false
-    private var reconnectAttempts = 0
-    private val reconnectRunnable = Runnable {
-        if (shouldReconnect) start()
-    }
 
     var connectionText by mutableStateOf("Disconnected")
         private set
@@ -51,9 +46,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         private set
     var isSocketReady by mutableStateOf(false)
         private set
-    var authToken by mutableStateOf("")
-        private set
-    var hasSeenWelcome by mutableStateOf(prefs.getBoolean(KEY_HAS_SEEN_WELCOME, authToken.isNotBlank()))
+    var hasSeenWelcome by mutableStateOf(prefs.getBoolean(KEY_HAS_SEEN_WELCOME, false))
         private set
     var isRestoringSession by mutableStateOf(false)
         private set
@@ -101,7 +94,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         get() = selectedPeerId?.let { id -> visibleContacts.firstOrNull { it.id == id } }
 
     fun start() {
-        shouldReconnect = false
         reloadBehaviorSettings()
         reloadBlockedPeers()
         loadLocalMessages()
@@ -123,8 +115,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     }
 
     fun stop() {
-        shouldReconnect = false
-        mainHandler.removeCallbacks(reconnectRunnable)
         client.disconnect()
         soundPool.release()
     }
@@ -150,13 +140,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         client.start(id, cleaned, self.status, self.personalMessage, localAvatarBase64, localThemeColor)
     }
 
-    fun login(username: String, password: String) = createLocalProfile(username)
-
-    fun signUp(username: String, password: String, displayName: String, email: String) = createLocalProfile(displayName.ifBlank { username })
-
-    fun signOut() {
-        shouldReconnect = false
-        mainHandler.removeCallbacks(reconnectRunnable)
+ {
         prefs.edit().remove("localId").remove("localName").apply()
         isRestoringSession = false
         isSocketReady = false
@@ -294,7 +278,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
 
     fun deleteContact(peer: BlinqUser) {
         clearError()
-        ensureConnection()
         client.removeContact(peer)
         contacts.removeAll { it.id == peer.id }
         searchResults.removeAll { it.user.id == peer.id }
@@ -406,42 +389,11 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         saveBlockedPeers()
     }
 
-    fun changePassword(currentPassword: String, newPassword: String) {
-        client.changePassword(currentPassword, newPassword)
-    }
-
-    fun setRecoveryEmail(email: String, password: String) {
-        clearError()
-        client.setRecoveryEmail(email, password)
-    }
-
-    fun requestPasswordReset(identifier: String) {
-        clearError()
-        ensureConnection()
-        client.requestPasswordReset(identifier)
-    }
-
-    fun resetPassword(identifier: String, code: String, newPassword: String) {
-        clearError()
-        ensureConnection()
-        client.resetPassword(identifier, code, newPassword)
-    }
-
-    fun deleteAccount(password: String) {
-        client.deleteAccount(password)
-    }
-
-    private fun clearError() {
+ {
         errorText = ""
     }
 
-    private fun ensureConnection() {
-        if (!isConnecting && !isSocketReady) {
-            start()
-        }
-    }
-
-    private fun replaceContacts(next: List<BlinqUser>) {
+(next: List<BlinqUser>) {
         contacts.clear()
         contacts.addAll(next.sortedWith(compareByDescending<BlinqUser> { it.status == "Available" }.thenBy { it.bestName.lowercase() }))
         if (selectedPeerId != null && (isBlocked(selectedPeerId.orEmpty()) || visibleContacts.none { it.id == selectedPeerId })) {
@@ -554,10 +506,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         if (!playSounds) return
         soundPool.play(chatReceivedSoundId, 1f, 1f, 1, 0, 1f)
     }
-
-    private fun refreshPushToken() = Unit
-
-    private fun registerPushTokenIfReady() = Unit
 
     private fun canSendTo(peer: BlinqUser): Boolean {
         if (!isBlocked(peer.id)) return true
@@ -696,14 +644,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         connectionText = "LAN disconnected"
     }
 
-    private fun scheduleReconnect() {
-        mainHandler.removeCallbacks(reconnectRunnable)
-        val delayMs = (2000L * (1 shl reconnectAttempts.coerceAtMost(4))).coerceAtMost(30000L)
-        reconnectAttempts += 1
-        mainHandler.postDelayed(reconnectRunnable, delayMs)
-    }
-
-    override fun onAuthenticated(token: String, user: BlinqUser, contacts: List<BlinqUser>, requests: List<ContactRequest>) = onMain {
+(token: String, user: BlinqUser, contacts: List<BlinqUser>, requests: List<ContactRequest>) = onMain {
         isRestoringSession = false
         authToken = token
         prefs.edit().putString("token", token).apply()
@@ -821,35 +762,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         showInteractionNotification(peerId, senderName, "$senderName whistled at you.", senderName.hashCode())
     }
 
-    override fun onPushTokenRegistered() = onMain {
-        prefs.edit().putBoolean(KEY_PUSH_TOKEN_DIRTY, false).apply()
-    }
-
-    override fun onPasswordChanged() = onMain {
-        errorText = "Password changed."
-    }
-
-    override fun onRecoveryEmailSet() = onMain {
-        errorText = "Recovery email saved."
-    }
-
-    override fun onPasswordResetRequested() = onMain {
-        errorText = "If that account has a recovery email, a reset code was sent."
-    }
-
-    override fun onPasswordReset() = onMain {
-        errorText = "Password reset. Sign in with the new password."
-    }
-
-    override fun onFeedbackSent() = onMain {
-        errorText = "Feedback sent. Thank you."
-    }
-
-    override fun onAccountDeleted() = onMain {
-        signOut()
-        errorText = "Account deleted."
-    }
-
     override fun onError(message: String) = onMain {
         isRestoringSession = false
         errorText = message
@@ -858,8 +770,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     companion object {
         const val NOTIFICATION_CHANNEL_ID = "blinq_messages"
         const val PREFS_NAME = "blinq_android"
-        const val KEY_PUSH_TOKEN = "pushToken"
-        const val KEY_PUSH_TOKEN_DIRTY = "pushTokenDirty"
         const val KEY_SHOW_NOTIFICATIONS = "showNotifications"
         const val KEY_DIRECT_MESSAGE_NOTIFICATIONS = "directMessageNotifications"
         const val KEY_OPEN_CHAT_ON_MESSAGE = "openChatOnMessage"
