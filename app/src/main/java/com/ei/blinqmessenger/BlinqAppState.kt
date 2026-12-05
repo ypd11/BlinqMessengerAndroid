@@ -570,10 +570,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     }
 
     private fun blockedPeerBlinqId(peer: BlinqUser): String {
-        return peer.blinqId
-            .ifBlank { peer.username.takeIf { it.contains("@") } ?: "" }
-            .ifBlank { peer.username.takeIf { it.isNotBlank() }?.let { "$it@blinqm.net" } ?: "" }
-            .ifBlank { peer.id }
+        return peer.blinqId.ifBlank { "LAN device" }
     }
 
     private fun saveBlockedPeerInfo(peerId: String, name: String, blinqId: String) {
