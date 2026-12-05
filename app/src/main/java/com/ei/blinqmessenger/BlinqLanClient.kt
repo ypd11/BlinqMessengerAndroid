@@ -127,7 +127,7 @@ class BlinqLanClient(
 
         thread(name = "Blinq-LAN-Presence", isDaemon = true) {
             while (running && generation == runId) {
-                if (tcpPort > 0) broadcastPresence("hello")
+                if (tcpPort > 0 && localStatus != "Invisible") broadcastPresence("hello")
                 val now = System.currentTimeMillis()
                 val expired = peers.values.filter { now - (it.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
                 expired.forEach {
@@ -155,22 +155,28 @@ class BlinqLanClient(
     }
 
     fun setPresence(status: String, personalMessage: String, displayName: String, avatarBase64: String, themeColor: String) {
+        val wasInvisible = localStatus == "Invisible"
         localStatus = status.ifBlank { "Available" }
         localPersonalMessage = personalMessage
         localName = displayName.ifBlank { localName }
         localAvatar = avatarBase64
         localTheme = themeColor.ifBlank { localTheme }
-        broadcastPresence("hello")
-        sendDirect(JSONObject()
-            .put("type", "presenceUpdate")
-            .put("id", localId)
-            .put("name", localName)
-            .put("status", localStatus)
-            .put("personalMessage", localPersonalMessage)
-            .put("themeColor", localTheme)
-            .put("avatar", localAvatar)
-            .put("port", tcpPort)
-            .put("protocolVersion", 3))
+        if (localStatus == "Invisible") {
+            broadcastPresence("bye")
+            sendDirect(JSONObject().put("type", "presenceBye").put("id", localId))
+        } else {
+            broadcastPresence("hello")
+            sendDirect(JSONObject()
+                .put("type", "presenceUpdate")
+                .put("id", localId)
+                .put("name", localName)
+                .put("status", localStatus)
+                .put("personalMessage", localPersonalMessage)
+                .put("themeColor", localTheme)
+                .put("avatar", localAvatar)
+                .put("port", tcpPort)
+                .put("protocolVersion", 3))
+        }
     }
 
     fun searchUsers(query: String) {
