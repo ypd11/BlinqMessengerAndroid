@@ -2,6 +2,8 @@ package com.ei.blinqmessenger
 
 import android.net.wifi.WifiManager
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import android.util.Base64
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.DatagramPacket
@@ -52,6 +54,8 @@ class BlinqLanClient(
     private data class Peer(val user: BlinqUser, val address: InetAddress, val port: Int, val protocolVersion: Int)
 
     private val peers = ConcurrentHashMap<String, Peer>()
+    private data class IncomingTransfer(val senderId: String, val senderName: String, val fileName: String, val totalChunks: Int, val isImage: Boolean, val output: ByteArrayOutputStream = ByteArrayOutputStream(), var receivedChunks: Int = 0)
+    private val incomingTransfers = ConcurrentHashMap<String, IncomingTransfer>()
     @Volatile private var running = false
     @Volatile private var localId = ""
     @Volatile private var localName = "Blinq User"
@@ -131,6 +135,8 @@ class BlinqLanClient(
         thread(name = "Blinq-LAN-Presence", isDaemon = true) {
             while (running) {
                 if (tcpPort > 0) broadcastPresence("hello")
+                val now = System.currentTimeMillis()
+                peers.entries.removeIf { now - it.value.user.lastSeenAt.toLongOrNull().orEmpty().toLong() > 45_000L }
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
             }
         }
@@ -248,6 +254,7 @@ class BlinqLanClient(
         val user = BlinqUser(
             id = id,
             username = json.optString("name"),
+            blinqId = address.hostAddress ?: "LAN device",
             displayName = json.optString("name").ifBlank { "Blinq User" },
             status = json.optString("status", "Available"),
             personalMessage = json.optString("personalMessage"),
@@ -309,6 +316,8 @@ class BlinqLanClient(
                     socket.connect(InetSocketAddress(peer.address, peer.port), 4000)
                     writeFrame(socket, payload)
                 }
+                val messageId = payload.optString("messageId")
+                if (messageId.isNotBlank()) listener.onMessageSent(peerId, messageId)
             }.onFailure { listener.onError("Could not send to ${peer.user.bestName}: ${it.message ?: "connection failed"}") }
         }
     }
@@ -352,7 +361,46 @@ class BlinqLanClient(
                 val data = json.optString("data")
                 if (data.isNotBlank()) listener.onImage(peer?.user, id, name, fileName, "image/*", data, json.optString("messageId", UUID.randomUUID().toString()))
             }
-            "fileChunk" -> Unit
+            "fileChunk" -> handleFileChunk(json)
+        }
+    }
+
+    private fun handleFileChunk(json: JSONObject) {
+        val fileId = json.optString("fileId")
+        val senderId = json.optString("fromId")
+        val chunkIndex = json.optInt("chunkIndex", -1)
+        val totalChunks = json.optInt("totalChunks")
+        if (fileId.isBlank() || senderId.isBlank() || totalChunks <= 0 || chunkIndex < 0 || chunkIndex >= totalChunks) return
+        val peer = peers[senderId]
+        val senderName = json.optString("fromName", peer?.user?.bestName ?: "Blinq User")
+        val transfer = if (chunkIndex == 0) {
+            IncomingTransfer(
+                senderId = senderId,
+                senderName = senderName,
+                fileName = json.optString("fileName", "image.png"),
+                totalChunks = totalChunks,
+                isImage = json.optBoolean("isImage")
+            ).also { incomingTransfers[fileId] = it }
+        } else {
+            incomingTransfers[fileId] ?: return
+        }
+        if (transfer.receivedChunks != chunkIndex) return
+        val chunk = runCatching { Base64.decode(json.optString("data"), Base64.DEFAULT) }.getOrNull() ?: return
+        transfer.output.write(chunk)
+        transfer.receivedChunks++
+        if (transfer.receivedChunks >= transfer.totalChunks) {
+            incomingTransfers.remove(fileId)
+            if (transfer.isImage) {
+                val mime = when (transfer.fileName.substringAfterLast('.', "").lowercase()) {
+                    "jpg", "jpeg" -> "image/jpeg"
+                    "gif" -> "image/gif"
+                    "webp" -> "image/webp"
+                    "bmp" -> "image/bmp"
+                    else -> "image/png"
+                }
+                val encoded = Base64.encodeToString(transfer.output.toByteArray(), Base64.NO_WRAP)
+                listener.onImage(peer?.user, senderId, transfer.senderName, transfer.fileName, mime, encoded, fileId)
+            }
         }
     }
 
