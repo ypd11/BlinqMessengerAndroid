@@ -320,7 +320,7 @@ class BlinqLanClient(
                 while (running) {
                     val header = ByteArray(4)
                     readFully(input, header) ?: break
-                    val size = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).int
+                    val size = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt()
                     if (size <= 0 || size > 12 * 1024 * 1024) break
                     val data = ByteArray(size)
                     if (readFully(input, data) == null) break
