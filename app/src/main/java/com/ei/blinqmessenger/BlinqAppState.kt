@@ -192,7 +192,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         }
         localAvatarBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
         prefs.edit().putString("avatar", localAvatarBase64).apply()
-        setPresence(self.status.ifBlank { "Available" }, self.personalMessage, searchable)
+        setPresence(self.status.ifBlank { "Available" }, self.personalMessage)
     }
 
     fun search(query: String) {
