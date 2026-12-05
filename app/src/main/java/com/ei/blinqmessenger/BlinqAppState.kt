@@ -225,6 +225,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         clearError()
         hiddenPeerIds.remove(peerId)
         prefs.edit().putStringSet(KEY_HIDDEN_PEERS, hiddenPeerIds.toSet()).apply()
+        selectedPeerId = peerId
+        currentScreen = "contacts"
         client.addContact(peerId)
     }
 
