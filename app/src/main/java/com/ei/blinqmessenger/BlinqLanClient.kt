@@ -190,13 +190,6 @@ class BlinqLanClient(
 
     fun acceptContact(requestId: String) = Unit
     fun rejectContact(requestId: String) = Unit
-    fun registerPushToken(token: String) = Unit
-    fun changePassword(currentPassword: String, newPassword: String) = Unit
-    fun setRecoveryEmail(email: String, password: String) = Unit
-    fun requestPasswordReset(identifier: String) = Unit
-    fun resetPassword(identifier: String, code: String, newPassword: String) = Unit
-    fun sendFeedback(category: String, message: String, contactEmail: String, platform: String, appVersion: String, debugInfo: String) = Unit
-    fun deleteAccount(password: String) = Unit
 
     fun sendMessage(peer: BlinqUser, body: String, isHtml: Boolean = false): String {
         val id = UUID.randomUUID().toString()
