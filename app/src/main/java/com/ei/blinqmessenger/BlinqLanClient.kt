@@ -57,6 +57,7 @@ class BlinqLanClient(
     private data class IncomingTransfer(val senderId: String, val senderName: String, val fileName: String, val totalChunks: Int, val isImage: Boolean, val output: ByteArrayOutputStream = ByteArrayOutputStream(), var receivedChunks: Int = 0)
     private val incomingTransfers = ConcurrentHashMap<String, IncomingTransfer>()
     @Volatile private var running = false
+    @Volatile private var generation = 0
     @Volatile private var localId = ""
     @Volatile private var localName = "Blinq User"
     @Volatile private var localStatus = "Available"
@@ -77,6 +78,8 @@ class BlinqLanClient(
         localAvatar = avatar
         localTheme = theme.ifBlank { "#1d9bf0" }
         listener.onConnecting()
+        generation += 1
+        val runId = generation
         running = true
 
         try {
@@ -104,12 +107,12 @@ class BlinqLanClient(
                 tcpServer = server
                 tcpPort = server.localPort
                 listener.onConnected()
-                while (running) {
+                while (running && generation == runId) {
                     val socket = server.accept()
                     thread(name = "Blinq-LAN-Incoming", isDaemon = true) { readSocket(socket) }
                 }
             } catch (e: Exception) {
-                if (running) listener.onError("Could not start LAN listener: ${e.message ?: "unknown error"}")
+                if (running && generation == runId) listener.onError("Could not start LAN listener: ${e.message ?: "unknown error"}")
             }
         }
 
@@ -121,19 +124,19 @@ class BlinqLanClient(
                 socket.bind(InetSocketAddress(45454))
                 udpSocket = socket
                 val buffer = ByteArray(65507)
-                while (running) {
+                while (running && generation == runId) {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
                     val json = runCatching { JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8)) }.getOrNull() ?: continue
                     handlePresence(json, packet.address)
                 }
             } catch (e: Exception) {
-                if (running) listener.onError("LAN discovery unavailable: ${e.message ?: "UDP error"}")
+                if (running && generation == runId) listener.onError("LAN discovery unavailable: ${e.message ?: "UDP error"}")
             }
         }
 
         thread(name = "Blinq-LAN-Presence", isDaemon = true) {
-            while (running) {
+            while (running && generation == runId) {
                 if (tcpPort > 0) broadcastPresence("hello")
                 val now = System.currentTimeMillis()
                 val expired = peers.values.filter { now - (it.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
@@ -149,6 +152,8 @@ class BlinqLanClient(
         if (!running) return
         broadcastPresence("bye")
         running = false
+        generation += 1
+        tcpPort = 0
         runCatching { udpSocket?.close() }
         runCatching { tcpServer?.close() }
         udpSocket = null
