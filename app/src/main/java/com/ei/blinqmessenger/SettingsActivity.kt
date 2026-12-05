@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -98,7 +99,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
             }
         }
     ) { innerPadding ->
-        Surface(Modifier.fillMaxSize().padding(innerPadding), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().padding(innerPadding).navigationBarsPadding(), color = MaterialTheme.colorScheme.background) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     InfoCard("Local Network") {
