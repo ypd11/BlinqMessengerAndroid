@@ -136,7 +136,10 @@ class BlinqLanClient(
             while (running) {
                 if (tcpPort > 0) broadcastPresence("hello")
                 val now = System.currentTimeMillis()
-                peers.entries.removeIf { now - (it.value.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
+                val expired = peers.values.filter { now - (it.user.lastSeenAt.toLongOrNull() ?: 0L) > 45_000L }
+                expired.forEach {
+                    if (peers.remove(it.user.id, it)) listener.onPresence(it.user.copy(status = "Offline"))
+                }
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
             }
         }
@@ -243,10 +246,11 @@ class BlinqLanClient(
         val type = json.optString("type")
         if (type == "bye") {
             val id = json.optString("id")
-            if (id.isNotBlank()) peers.remove(id)
+            val departed = peers.remove(id)
+            if (departed != null) listener.onPresence(departed.user.copy(status = "Offline"))
             return
         }
-        if (type != "hello" && type != "presenceUpdate") return
+        if (type != "hello" && type != "presenceUpdate" && type != "manualHello") return
         val id = json.optString("id")
         if (id.isBlank() || id == localId) return
         val port = json.optInt("port")
@@ -344,6 +348,11 @@ class BlinqLanClient(
     private fun handlePayload(json: JSONObject, address: InetAddress) {
         when (json.optString("type")) {
             "manualHello", "hello", "presenceUpdate" -> handlePresence(json, address)
+            "presenceBye" -> {
+                val id = json.optString("id")
+                val departed = peers.remove(id)
+                if (departed != null) listener.onPresence(departed.user.copy(status = "Offline"))
+            }
             "chat" -> {
                 val id = json.optString("fromId")
                 val peer = peers[id]
