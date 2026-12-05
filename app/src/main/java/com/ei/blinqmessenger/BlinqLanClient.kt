@@ -379,7 +379,16 @@ class BlinqLanClient(
                 }
                 val messageId = payload.optString("messageId")
                 if (messageId.isNotBlank()) listener.onMessageSent(peerId, messageId)
-            }.onFailure { listener.onError("Could not send to ${peer.user.bestName}: ${it.message ?: "connection failed"}") }
+            }.onFailure {
+                // Presence and control packets are best-effort. A stale LAN
+                // endpoint or a brief Wi-Fi transition must not surface as a
+                // dismissible user-facing error. Keep errors for actual
+                // message/file delivery attempts.
+                val type = payload.optString("type")
+                if (type == "chat" || type == "file" || type == "fileChunk") {
+                    listener.onError("Could not send to ${peer.user.bestName}: ${it.message ?: "connection failed"}")
+                }
+            }
         }
     }
 
