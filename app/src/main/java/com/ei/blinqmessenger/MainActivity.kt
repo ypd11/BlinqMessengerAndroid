@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(state) {
                 state.ensureNotificationChannel()
                 state.start()
-                onDispose { state.stop() }
+                onDispose { }
             }
             LaunchedEffect(Unit) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -171,6 +171,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::appState.isInitialized) appState.reloadBehaviorSettings()
+    }
+
+    override fun onDestroy() {
+        if (::appState.isInitialized) appState.stop()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
