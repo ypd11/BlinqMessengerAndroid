@@ -82,8 +82,8 @@ private fun AboutScreen(onBack: () -> Unit) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     InfoCard("About Blinq Messenger") {
-                        Text("Blinq Messenger Android is the Internet Mode companion for Blinq Messenger.")
-                        Text("It supports account sign-in, searchable contacts, presence, private chat, rich messages, image messages, drawings, whistles, and live theme color sharing.")
+                        Text("Blinq Messenger Android is the mobile LAN companion for Blinq Messenger.")
+                        Text("It discovers Blinq devices on your local network and supports presence, private chat, rich messages, image messages, drawings, whistles, and live theme color sharing.")
                     }
                 }
                 item {
@@ -93,16 +93,16 @@ private fun AboutScreen(onBack: () -> Unit) {
                                 "Application: Blinq Messenger",
                                 "Android package: com.ei.blinqmessenger",
                                 "Version: 1.0",
-                                "Mode: Internet Mode only",
-                                "Server: Blinq Internet service",
-                                "Transport: TCP JSON"
+                                "Mode: Local Area Network",
+                                "Discovery: UDP broadcast (port 45454)",
+                                "Transport: Direct TCP JSON (ports 45455–45475)"
                             )
                         )
                     }
                 }
                 item {
                     InfoCard("Android Notes") {
-                        Text("Background delivery will need a push-notification service before Android release.")
+                        Text("Messages are delivered directly while this app is active and connected to the same local network. Android may restrict discovery and message reception while the app is in the background or force-stopped.")
                     }
                 }
                 item {
@@ -151,10 +151,10 @@ private fun appThemeSoftColor(color: Color): Color {
 }
 
 private val licenseParagraphs = listOf(
-    "Blinq Messenger is provided as freeware by Exe Innovate. You may use the application to communicate, share messages, send files, and use LAN or Internet chat features for personal or business work.",
+    "Blinq Messenger is provided as freeware by Exe Innovate. You may use the application to communicate, share messages, send files, and use LAN chat features for personal or business work.",
     "You are responsible for the messages, files, images, drawings, profile information, and other content you send or receive with the application. Do not use Blinq Messenger to harass, impersonate, distribute illegal content, invade privacy, violate workplace or school rules, or break any applicable law.",
     "Exe Innovate is not responsible for how users choose to use the application, for content exchanged between users, or for consequences caused by misuse, unauthorized sharing, offensive messages, unsafe files, or communication with unintended recipients.",
-    "Internet Mode uses a Blinq account and server connection to reach approved contacts outside the LAN. Users are responsible for protecting their account credentials, choosing contacts carefully, and following applicable rules for remote communication.",
+    "LAN communication is limited to devices reachable on the same local network. Users are responsible for choosing contacts carefully and following applicable rules for communication.",
     "The software is provided as-is, without warranty of any kind. Exe Innovate does not guarantee uninterrupted communication, message delivery, compatibility, security, or fitness for a particular purpose.",
     "Redistribution is allowed only when the application remains unmodified and credited to Exe Innovate. Commercial resale, reverse branding, or claiming authorship is not permitted."
 )
