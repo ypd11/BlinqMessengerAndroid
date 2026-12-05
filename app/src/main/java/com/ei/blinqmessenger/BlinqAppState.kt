@@ -644,28 +644,6 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         connectionText = "LAN disconnected"
     }
 
-(token: String, user: BlinqUser, contacts: List<BlinqUser>, requests: List<ContactRequest>) = onMain {
-        isRestoringSession = false
-        authToken = token
-        prefs.edit().putString("token", token).apply()
-        self = user
-        loadLocalMessages()
-        replaceContacts(contacts)
-        replaceRequests(requests)
-        connectionText = "Authenticated"
-        client.setPresence(user.status.ifBlank { "Available" }, user.personalMessage, user.displayName, localAvatarBase64, localThemeColor, searchable)
-        registerPushTokenIfReady()
-    }
-
-    override fun onContacts(contacts: List<BlinqUser>, requests: List<ContactRequest>) = onMain {
-        replaceContacts(contacts)
-        replaceRequests(requests)
-    }
-
-    override fun onContactRequest(request: ContactRequest) = onMain {
-        mergeRequests(listOf(request))
-    }
-
     override fun onPresence(user: BlinqUser) = onMain {
         if (user.id == self.id) {
             self = user
