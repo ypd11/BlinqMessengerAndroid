@@ -611,10 +611,6 @@ private fun ContactsScreen(appState: BlinqAppState) {
     val contactGroups = groupedContacts(appState.visibleContacts)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (appState.errorText.isNotBlank()) item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
-        if (appState.contactRequests.isNotEmpty()) {
-            item { Text("Contact Requests", fontWeight = FontWeight.Bold) }
-            items(appState.contactRequests, key = { it.id }) { request -> ContactRequestRow(request, appState::accept, appState::reject) }
-        }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Contacts", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), modifier = Modifier.weight(1f))
