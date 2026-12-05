@@ -1,6 +1,5 @@
 package com.ei.blinqmessenger
 
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -52,14 +51,13 @@ class AboutActivity : ComponentActivity() {
 private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(BlinqAppState.PREFS_NAME, android.content.Context.MODE_PRIVATE) }
-    val theme = appThemeColor(prefs.getString("theme", "#1d9bf0").orEmpty())
 
     Scaffold(
         topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(theme)
+                    .background(MaterialTheme.colorScheme.primary)
                     .statusBarsPadding()
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -78,7 +76,7 @@ private fun AboutScreen(onBack: () -> Unit) {
             }
         }
     ) { innerPadding ->
-        Surface(Modifier.fillMaxSize().padding(innerPadding), color = appThemeSoftColor(theme)) {
+        Surface(Modifier.fillMaxSize().padding(innerPadding), color = MaterialTheme.colorScheme.background) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     InfoCard("About Blinq Messenger") {
@@ -119,11 +117,11 @@ private fun AboutScreen(onBack: () -> Unit) {
 private fun InfoCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF0F2748))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             content()
         }
     }
@@ -132,23 +130,10 @@ private fun InfoCard(title: String, content: @Composable ColumnScope.() -> Unit)
 @Composable
 private fun DebugLines(lines: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        lines.forEach { Text(it, color = Color(0xFF334155)) }
+        lines.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
-private fun appThemeColor(value: String): Color {
-    return runCatching { Color(AndroidColor.parseColor(value.ifBlank { "#1d9bf0" })) }
-        .getOrDefault(Color(0xFF1D9BF0))
-}
-
-private fun appThemeSoftColor(color: Color): Color {
-    return Color(
-        red = color.red * 0.08f + 0.92f,
-        green = color.green * 0.08f + 0.92f,
-        blue = color.blue * 0.08f + 0.92f,
-        alpha = 1f
-    )
-}
 
 private val licenseParagraphs = listOf(
     "Blinq Messenger is provided as freeware by Exe Innovate. You may use the application to communicate, share messages, send files, and use LAN chat features for personal or business work.",
