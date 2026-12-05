@@ -787,7 +787,7 @@ private fun SearchScreen(appState: BlinqAppState) {
             )
         }
         items(appState.searchResults, key = { it.user.id }) { result ->
-            SearchResultRow(result.user) { appState.openChat(result.user) }
+            SearchResultRow(result.user) { appState.addContact(result.user.id) }
         }
         if (appState.errorText.isNotBlank()) {
             item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
