@@ -181,7 +181,7 @@ class BlinqLanClient(
     fun searchUsers(query: String) {
         val needle = query.trim()
         val matches = peers.values.map { SearchResult(it.user) }
-            .filter { needle.isBlank() || it.user.bestName.contains(needle, true) || it.user.id.contains(needle, true) }
+            .filter { needle.isBlank() || it.user.bestName.contains(needle, true) || it.user.id.contains(needle, true) || it.user.blinqId.contains(needle, true) }
         listener.onSearchResults(query, matches)
     }
 
