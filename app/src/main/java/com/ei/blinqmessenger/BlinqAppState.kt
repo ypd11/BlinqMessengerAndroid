@@ -181,7 +181,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     fun setTheme(themeColor: String) {
         localThemeColor = themeColor
         prefs.edit().putString("theme", themeColor).apply()
-        setPresence(self.status.ifBlank { "Available" }, self.personalMessage, searchable)
+        setPresence(self.status.ifBlank { "Available" }, self.personalMessage)
     }
 
     fun setAvatar(uri: Uri) {
