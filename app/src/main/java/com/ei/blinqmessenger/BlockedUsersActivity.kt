@@ -1,7 +1,6 @@
 package com.ei.blinqmessenger
 
 import android.content.Context
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,7 +60,6 @@ class BlockedUsersActivity : ComponentActivity() {
 private fun BlockedUsersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(BlinqAppState.PREFS_NAME, Context.MODE_PRIVATE) }
-    val theme = appThemeColor(prefs.getString("theme", "#1d9bf0").orEmpty())
     var query by remember { mutableStateOf("") }
     var blockedUsers by remember { mutableStateOf(loadBlockedUsers(prefs)) }
     val filteredUsers = remember(blockedUsers, query) {
@@ -95,7 +93,7 @@ private fun BlockedUsersScreen(onBack: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(theme)
+                    .background(MaterialTheme.colorScheme.primary)
                     .statusBarsPadding()
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -114,7 +112,7 @@ private fun BlockedUsersScreen(onBack: () -> Unit) {
             }
         }
     ) { innerPadding ->
-        Surface(Modifier.fillMaxSize().padding(innerPadding), color = appThemeSoftColor(theme)) {
+        Surface(Modifier.fillMaxSize().padding(innerPadding), color = MaterialTheme.colorScheme.background) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
                     OutlinedTextField(
@@ -129,13 +127,13 @@ private fun BlockedUsersScreen(onBack: () -> Unit) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 if (blockedUsers.isEmpty()) "No blocked users." else "No blocked users match your search.",
                                 modifier = Modifier.padding(14.dp),
-                                color = Color(0xFF64748B)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -172,13 +170,13 @@ private fun BlockedUsersScreen(onBack: () -> Unit) {
 private fun BlockedUserRow(user: BlockedUserEntry, onUnblock: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(8.dp)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(user.name, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("LAN address: ${user.blinqId}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(user.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("LAN address: ${user.blinqId}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             OutlinedButton(onClick = onUnblock) {
                 Text("Unblock")
@@ -214,16 +212,3 @@ private fun blockedBlinqId(peerId: String, name: String, savedBlinqId: String): 
     return savedBlinqId.ifBlank { "LAN device" }
 }
 
-private fun appThemeColor(value: String): Color {
-    return runCatching { Color(AndroidColor.parseColor(value.ifBlank { "#1d9bf0" })) }
-        .getOrDefault(Color(0xFF1D9BF0))
-}
-
-private fun appThemeSoftColor(color: Color): Color {
-    return Color(
-        red = color.red * 0.08f + 0.92f,
-        green = color.green * 0.08f + 0.92f,
-        blue = color.blue * 0.08f + 0.92f,
-        alpha = 1f
-    )
-}
