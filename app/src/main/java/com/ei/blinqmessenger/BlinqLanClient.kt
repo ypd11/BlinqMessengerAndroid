@@ -1,0 +1,377 @@
+package com.ei.blinqmessenger
+
+import android.net.wifi.WifiManager
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
+
+/**
+ * Direct LAN transport compatible with the Windows Blinq Messenger discovery
+ * and length-prefixed JSON protocol. No account server or cloud relay is used.
+ */
+class BlinqLanClient(
+    private val listener: Listener,
+    private val wifiManager: WifiManager?
+) {
+    interface Listener {
+        fun onConnecting()
+        fun onConnected()
+        fun onDisconnected(reason: String)
+        fun onAuthenticated(token: String, user: BlinqUser, contacts: List<BlinqUser>, requests: List<ContactRequest>)
+        fun onContacts(contacts: List<BlinqUser>, requests: List<ContactRequest>)
+        fun onContactRequest(request: ContactRequest)
+        fun onPresence(user: BlinqUser)
+        fun onSearchResults(query: String, results: List<SearchResult>)
+        fun onMessage(peer: BlinqUser?, peerId: String, senderName: String, body: String, messageId: String, isHtml: Boolean)
+        fun onImage(peer: BlinqUser?, peerId: String, senderName: String, fileName: String, mimeType: String, dataBase64: String, messageId: String)
+        fun onMessageSent(peerId: String, messageId: String)
+        fun onReceipt(peerId: String, messageId: String, status: String)
+        fun onTyping(peerId: String, isTyping: Boolean)
+        fun onBuzz(peerId: String, senderName: String)
+        fun onPushTokenRegistered()
+        fun onPasswordChanged()
+        fun onRecoveryEmailSet()
+        fun onPasswordResetRequested()
+        fun onPasswordReset()
+        fun onFeedbackSent()
+        fun onAccountDeleted()
+        fun onError(message: String)
+    }
+
+    private data class Peer(val user: BlinqUser, val address: InetAddress, val port: Int, val protocolVersion: Int)
+
+    private val peers = ConcurrentHashMap<String, Peer>()
+    @Volatile private var running = false
+    @Volatile private var localId = ""
+    @Volatile private var localName = "Blinq User"
+    @Volatile private var localStatus = "Available"
+    @Volatile private var localPersonalMessage = ""
+    @Volatile private var localAvatar = ""
+    @Volatile private var localTheme = "#1d9bf0"
+    @Volatile private var tcpPort = 0
+    private var udpSocket: DatagramSocket? = null
+    private var tcpServer: ServerSocket? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
+
+    fun start(id: String, name: String, status: String, personalMessage: String, avatar: String, theme: String) {
+        if (running) return
+        localId = id.ifBlank { UUID.randomUUID().toString() }
+        localName = name.ifBlank { "Blinq User" }
+        localStatus = status.ifBlank { "Available" }
+        localPersonalMessage = personalMessage
+        localAvatar = avatar
+        localTheme = theme.ifBlank { "#1d9bf0" }
+        listener.onConnecting()
+        running = true
+
+        try {
+            multicastLock = wifiManager?.createMulticastLock("BlinqLanDiscovery")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {
+        }
+
+        thread(name = "Blinq-LAN-TCP", isDaemon = true) {
+            try {
+                val server = ServerSocket()
+                server.reuseAddress = true
+                var bound = false
+                for (port in 45455..45475) {
+                    try {
+                        server.bind(InetSocketAddress(port))
+                        bound = true
+                        break
+                    } catch (_: Exception) {
+                    }
+                }
+                if (!bound) server.bind(InetSocketAddress(0))
+                tcpServer = server
+                tcpPort = server.localPort
+                listener.onConnected()
+                while (running) {
+                    val socket = server.accept()
+                    thread(name = "Blinq-LAN-Incoming", isDaemon = true) { readSocket(socket) }
+                }
+            } catch (e: Exception) {
+                if (running) listener.onError("Could not start LAN listener: ${e.message ?: "unknown error"}")
+            }
+        }
+
+        thread(name = "Blinq-LAN-UDP", isDaemon = true) {
+            try {
+                val socket = DatagramSocket(null)
+                socket.reuseAddress = true
+                socket.broadcast = true
+                socket.bind(InetSocketAddress(45454))
+                udpSocket = socket
+                val buffer = ByteArray(65507)
+                while (running) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    socket.receive(packet)
+                    val json = runCatching { JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8)) }.getOrNull() ?: continue
+                    handlePresence(json, packet.address)
+                }
+            } catch (e: Exception) {
+                if (running) listener.onError("LAN discovery unavailable: ${e.message ?: "UDP error"}")
+            }
+        }
+
+        thread(name = "Blinq-LAN-Presence", isDaemon = true) {
+            while (running) {
+                if (tcpPort > 0) broadcastPresence("hello")
+                try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+            }
+        }
+    }
+
+    fun disconnect() {
+        if (!running) return
+        broadcastPresence("bye")
+        running = false
+        runCatching { udpSocket?.close() }
+        runCatching { tcpServer?.close() }
+        udpSocket = null
+        tcpServer = null
+        peers.clear()
+        runCatching { multicastLock?.release() }
+        multicastLock = null
+        listener.onDisconnected("LAN disconnected.")
+    }
+
+    fun setPresence(status: String, personalMessage: String, displayName: String, avatarBase64: String, themeColor: String, searchable: Boolean) {
+        localStatus = status.ifBlank { "Available" }
+        localPersonalMessage = personalMessage
+        localName = displayName.ifBlank { localName }
+        localAvatar = avatarBase64
+        localTheme = themeColor.ifBlank { localTheme }
+        broadcastPresence("hello")
+        sendDirect(JSONObject()
+            .put("type", "presenceUpdate")
+            .put("id", localId)
+            .put("name", localName)
+            .put("status", localStatus)
+            .put("personalMessage", localPersonalMessage)
+            .put("themeColor", localTheme)
+            .put("avatar", localAvatar)
+            .put("port", tcpPort)
+            .put("protocolVersion", 3))
+    }
+
+    fun searchUsers(query: String) {
+        val needle = query.trim()
+        val matches = peers.values.map { SearchResult(it.user) }
+            .filter { needle.isBlank() || it.user.bestName.contains(needle, true) || it.user.id.contains(needle, true) }
+        listener.onSearchResults(query, matches)
+    }
+
+    fun addContact(peerId: String) {
+        peers[peerId]?.let { listener.onPresence(it.user) }
+    }
+
+    fun removeContact(peer: BlinqUser) {
+        // LAN peers are discovered automatically; removing a contact only affects the local UI.
+    }
+
+    fun acceptContact(requestId: String) = Unit
+    fun rejectContact(requestId: String) = Unit
+    fun registerPushToken(token: String) = Unit
+    fun changePassword(currentPassword: String, newPassword: String) = Unit
+    fun setRecoveryEmail(email: String, password: String) = Unit
+    fun requestPasswordReset(identifier: String) = Unit
+    fun resetPassword(identifier: String, code: String, newPassword: String) = Unit
+    fun sendFeedback(category: String, message: String, contactEmail: String, platform: String, appVersion: String, debugInfo: String) = Unit
+    fun deleteAccount(password: String) = Unit
+
+    fun sendMessage(peer: BlinqUser, body: String, isHtml: Boolean = false): String {
+        val id = UUID.randomUUID().toString()
+        sendTo(peer.id, JSONObject()
+            .put("type", "chat")
+            .put("fromId", localId)
+            .put("fromName", localName)
+            .put("presenceStatus", localStatus)
+            .put("messageId", id)
+            .put("message", body.trim())
+            .put("isHtml", isHtml))
+        return id
+    }
+
+    fun sendImage(peer: BlinqUser, fileName: String, mimeType: String, dataBase64: String): String {
+        val id = UUID.randomUUID().toString()
+        sendTo(peer.id, JSONObject()
+            .put("type", "file")
+            .put("fromId", localId)
+            .put("fromName", localName)
+            .put("presenceStatus", localStatus)
+            .put("fileName", fileName)
+            .put("isImage", true)
+            .put("data", dataBase64)
+            .put("messageId", id))
+        return id
+    }
+
+    fun sendTyping(peer: BlinqUser, isTyping: Boolean) {
+        sendTo(peer.id, JSONObject().put("type", "typing").put("fromId", localId).put("fromName", localName).put("isTyping", isTyping))
+    }
+
+    fun sendReceipt(peer: BlinqUser, messageId: String, status: String) {
+        sendTo(peer.id, JSONObject().put("type", "receipt").put("fromId", localId).put("messageId", messageId).put("status", status))
+    }
+
+    fun buzz(peer: BlinqUser) {
+        sendTo(peer.id, JSONObject().put("type", "buzz").put("fromId", localId).put("fromName", localName))
+    }
+
+    private fun handlePresence(json: JSONObject, address: InetAddress) {
+        val type = json.optString("type")
+        if (type == "bye") {
+            val id = json.optString("id")
+            if (id.isNotBlank()) peers.remove(id)
+            return
+        }
+        if (type != "hello" && type != "presenceUpdate") return
+        val id = json.optString("id")
+        if (id.isBlank() || id == localId) return
+        val port = json.optInt("port")
+        if (port !in 1..65535) return
+        val user = BlinqUser(
+            id = id,
+            username = json.optString("name"),
+            displayName = json.optString("name").ifBlank { "Blinq User" },
+            status = json.optString("status", "Available"),
+            personalMessage = json.optString("personalMessage"),
+            avatar = json.optString("avatar"),
+            themeColor = json.optString("themeColor"),
+            lastSeenAt = System.currentTimeMillis().toString()
+        )
+        val peer = Peer(user, address, port, json.optInt("protocolVersion", 1))
+        peers[id] = peer
+        listener.onPresence(user)
+    }
+
+    private fun broadcastPresence(type: String) {
+        if (!running || tcpPort <= 0) return
+        val payload = JSONObject()
+            .put("type", type)
+            .put("id", localId)
+            .put("name", localName)
+            .put("status", localStatus)
+            .put("personalMessage", localPersonalMessage)
+            .put("themeColor", localTheme)
+            .put("avatar", localAvatar)
+            .put("publicKey", "")
+            .put("port", tcpPort)
+            .put("publicChatOpen", false)
+            .put("protocolVersion", 3)
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
+        val destinations = linkedSetOf<InetAddress>()
+        runCatching { destinations.add(InetAddress.getByName("255.255.255.255")) }
+        runCatching {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val networkInterface = interfaces.nextElement()
+                if (!networkInterface.isUp || networkInterface.isLoopback) continue
+                val addresses = networkInterface.interfaceAddresses
+                for (entry in addresses) entry.broadcast?.let { destinations.add(it) }
+            }
+        }
+        val socket = udpSocket ?: return
+        for (destination in destinations) {
+            runCatching {
+                socket.send(DatagramPacket(bytes, bytes.size, destination, 45454))
+            }
+        }
+    }
+
+    private fun sendDirect(payload: JSONObject) {
+        peers.values.forEach { sendTo(it.user.id, payload) }
+    }
+
+    private fun sendTo(peerId: String, payload: JSONObject) {
+        val peer = peers[peerId] ?: run {
+            listener.onError("That device is no longer available on this LAN.")
+            return
+        }
+        thread(name = "Blinq-LAN-Send", isDaemon = true) {
+            runCatching {
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(peer.address, peer.port), 4000)
+                    writeFrame(socket, payload)
+                }
+            }.onFailure { listener.onError("Could not send to ${peer.user.bestName}: ${it.message ?: "connection failed"}") }
+        }
+    }
+
+    private fun readSocket(socket: Socket) {
+        socket.use { client ->
+            try {
+                val input = BufferedInputStream(client.getInputStream())
+                while (running) {
+                    val header = ByteArray(4)
+                    readFully(input, header) ?: break
+                    val size = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).int
+                    if (size <= 0 || size > 12 * 1024 * 1024) break
+                    val data = ByteArray(size)
+                    if (readFully(input, data) == null) break
+                    val json = runCatching { JSONObject(String(data, Charsets.UTF_8)) }.getOrNull() ?: continue
+                    handlePayload(json, client.inetAddress)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun handlePayload(json: JSONObject, address: InetAddress) {
+        when (json.optString("type")) {
+            "manualHello", "hello", "presenceUpdate" -> handlePresence(json, address)
+            "chat" -> {
+                val id = json.optString("fromId")
+                val peer = peers[id]
+                listener.onMessage(peer?.user, id, json.optString("fromName", peer?.user?.bestName ?: "Blinq User"),
+                    json.optString("message"), json.optString("messageId"), json.optBoolean("isHtml"))
+            }
+            "typing" -> listener.onTyping(json.optString("fromId"), json.optBoolean("isTyping"))
+            "receipt" -> listener.onReceipt(json.optString("fromId"), json.optString("messageId"), json.optString("status"))
+            "buzz" -> listener.onBuzz(json.optString("fromId"), json.optString("fromName", "Blinq User"))
+            "file" -> {
+                val id = json.optString("fromId")
+                val peer = peers[id]
+                val name = json.optString("fromName", peer?.user?.bestName ?: "Blinq User")
+                val fileName = json.optString("fileName", "image.png")
+                val data = json.optString("data")
+                if (data.isNotBlank()) listener.onImage(peer?.user, id, name, fileName, "image/*", data, json.optString("messageId", UUID.randomUUID().toString()))
+            }
+            "fileChunk" -> Unit
+        }
+    }
+
+    private fun writeFrame(socket: Socket, json: JSONObject) {
+        val bytes = json.toString().toByteArray(Charsets.UTF_8)
+        val header = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(bytes.size).array()
+        val output = BufferedOutputStream(socket.getOutputStream())
+        output.write(header)
+        output.write(bytes)
+        output.flush()
+    }
+
+    private fun readFully(input: BufferedInputStream, buffer: ByteArray): ByteArray? {
+        var offset = 0
+        while (offset < buffer.size) {
+            val count = input.read(buffer, offset, buffer.size - offset)
+            if (count < 0) return null
+            offset += count
+        }
+        return buffer
+    }
+}
