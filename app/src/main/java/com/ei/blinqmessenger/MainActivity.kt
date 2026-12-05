@@ -277,6 +277,7 @@ private fun LoadingScreen(appState: BlinqAppState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -400,7 +401,7 @@ private fun ProfileMenu(appState: BlinqAppState) {
 private fun AuthScreen(appState: BlinqAppState) {
     var displayName by remember { mutableStateOf("") }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(18.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -830,7 +831,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
             newMessageMarkerCount = 0
         }
     }
-    Column(Modifier.fillMaxSize().padding(10.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = appState::closeChat) {
                 Icon(painterResource(R.drawable.baseline_arrow_back_24), contentDescription = "Back", tint = themeColor(peer.themeColor))
