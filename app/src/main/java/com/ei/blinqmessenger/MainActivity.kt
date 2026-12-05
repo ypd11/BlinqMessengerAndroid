@@ -228,11 +228,11 @@ private fun WelcomeScreen(appState: BlinqAppState) {
             )
         }
         Spacer(Modifier.height(18.dp))
-        Text("Blinq Messenger", color = Color(0xFF0F172A), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text("Blinq Messenger", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(26.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(8.dp),
             border = BorderStroke(1.dp, themeColor(appState.localThemeColor).copy(alpha = 0.28f))
         ) {
@@ -241,8 +241,8 @@ private fun WelcomeScreen(appState: BlinqAppState) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(pages[page].first, color = Color(0xFF0F172A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(pages[page].second, color = Color(0xFF475569), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Text(pages[page].first, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(pages[page].second, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -282,7 +282,7 @@ private fun LoadingScreen(appState: BlinqAppState) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("Opening Blinq Messenger", color = Color(0xFF0F2748), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(appState.connectionText, color = Color(0xFF64748B), style = MaterialTheme.typography.bodyMedium)
+        Text(appState.connectionText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -405,7 +405,7 @@ private fun AuthScreen(appState: BlinqAppState) {
     ) {
         item {
             Text("Create your local profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF0F2748))
-            Text("Choose the name other people on your Wi-Fi network will see. No account or Internet connection is required.", color = Color(0xFF475569))
+            Text("Choose the name other people on your Wi-Fi network will see. No account or Internet connection is required.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             OutlinedTextField(
@@ -466,7 +466,7 @@ private fun ProfilePanel(appState: BlinqAppState) {
 
     Card(
         Modifier.fillMaxWidth().padding(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, themeColor(appState.localThemeColor).copy(alpha = 0.42f))
     ) {
@@ -493,7 +493,7 @@ private fun ProfilePanel(appState: BlinqAppState) {
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(appState.self.bestName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Color(0xFF0F172A))
+                Text(appState.self.bestName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     appState.self.personalMessage.ifBlank { "Hi, let's chat!" },
                     modifier = Modifier.clickable { personalDialog = true },
@@ -587,14 +587,14 @@ private fun ContactsScreen(appState: BlinqAppState) {
         if (appState.errorText.isNotBlank()) item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Contacts", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), modifier = Modifier.weight(1f))
-                Text("${appState.visibleContacts.size} total", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                Text("Contacts", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text("${appState.visibleContacts.size} total", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, themeColor(appState.localThemeColor).copy(alpha = 0.28f))
             ) {
@@ -602,7 +602,7 @@ private fun ContactsScreen(appState: BlinqAppState) {
                     if (appState.visibleContacts.isEmpty()) {
                         Text(
                             "No nearby devices yet. Make sure your phone and the other device are connected to the same Wi-Fi network.",
-                            color = Color(0xFF64748B),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
@@ -736,7 +736,7 @@ private fun ContactGroupHeader(title: String, collapsed: Boolean, theme: String,
     ) {
         Text(if (collapsed) ">" else "v", color = themeColor(theme), fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(8.dp))
-        Text(title, color = Color(0xFF0F172A), fontWeight = FontWeight.Bold)
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -838,9 +838,9 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
             AvatarFrame(peer.avatar, peer.bestName, peer.themeColor, peer.status, Modifier.size(48.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(peer.bestName, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Text(peer.bestName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(peer.status, color = statusColor(peer.status), style = MaterialTheme.typography.bodySmall)
-                Text(lastSeenText(peer), color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                Text(lastSeenText(peer), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = { appState.buzz(peer) }) { Text("Whistle") }
         }
@@ -855,7 +855,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
         }
         Card(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(8.dp),
             border = BorderStroke(1.dp, Color(0xFFCBD5E1))
         ) {
@@ -868,7 +868,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
                     items(visibleMessages, key = { it.id.ifBlank { it.hashCode().toString() } }) { message -> MessageTranscriptItem(message, themeColor(peer.themeColor)) }
                     if (searchQuery.isNotBlank() && visibleMessages.isEmpty()) {
                         item {
-                            Text("No matching messages.", color = Color(0xFF64748B), modifier = Modifier.padding(12.dp))
+                            Text("No matching messages.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
                         }
                     }
                 }
@@ -948,7 +948,7 @@ private fun ChatComposer(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, Color(0xFFCBD5E1))
     ) {
@@ -972,7 +972,7 @@ private fun ChatComposer(
                     value = draft,
                     onValueChange = onDraftChange,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    textStyle = TextStyle(color = Color(0xFF0F172A), fontSize = MaterialTheme.typography.bodyLarge.fontSize),
+                    textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyLarge.fontSize),
                     maxLines = 4,
                     decorationBox = { innerTextField ->
                         Box(
@@ -980,7 +980,7 @@ private fun ChatComposer(
                             contentAlignment = Alignment.CenterStart
                         ) {
                             if (draft.isBlank()) {
-                                Text("Message", color = Color(0xFF64748B))
+                                Text("Message", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             innerTextField()
                         }
@@ -1061,7 +1061,7 @@ private fun ContactRow(
             AvatarFrame(contact.avatar, contact.bestName, contact.themeColor, contact.status, Modifier.size(52.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(contact.bestName, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Text(contact.bestName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(contact.status, color = statusColor(contact.status), maxLines = 1)
                     if (!isOfflineStatus(contact.status) && contact.personalMessage.isNotBlank()) {
@@ -1072,7 +1072,7 @@ private fun ContactRow(
                 when {
                     isBlocked -> Text("Blocked", color = Color(0xFFB91C1C), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     isTyping -> Text("${contact.bestName} is typing...", color = themeColor(contact.themeColor), style = MaterialTheme.typography.bodySmall)
-                    else -> Text(lastSeenText(contact), color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                    else -> Text(lastSeenText(contact), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (unreadCount > 0) {
@@ -1134,7 +1134,7 @@ private fun ContactInfoDialog(peer: BlinqUser, isBlocked: Boolean, onDismiss: ()
                 if (!isOfflineStatus(peer.status) && peer.personalMessage.isNotBlank()) {
                     Text("Personal message: ${peer.personalMessage}", color = Color(0xFF334155))
                 }
-                Text(lastSeenText(peer), color = Color(0xFF64748B))
+                Text(lastSeenText(peer), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(18.dp).background(themeColor(peer.themeColor), CircleShape))
                     Spacer(Modifier.width(8.dp))
@@ -1149,12 +1149,12 @@ private fun ContactInfoDialog(peer: BlinqUser, isBlocked: Boolean, onDismiss: ()
 
 @Composable
 private fun SearchResultRow(user: BlinqUser, onAdd: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(8.dp)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(8.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             AvatarFrame(user.avatar, user.bestName, user.themeColor, user.status, Modifier.size(46.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(user.bestName, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Text(user.bestName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(user.status, color = statusColor(user.status))
             }
             Button(onClick = onAdd) { Text("Chat") }
@@ -1176,7 +1176,7 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(message.senderName, style = MaterialTheme.typography.labelMedium, color = accent, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(6.dp))
-                Text(messageDateTimeText(message), style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+                Text(messageDateTimeText(message), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (message.mine && message.status.isNotBlank()) {
                     Spacer(Modifier.width(6.dp))
                     Text(receiptText(message.status), style = MaterialTheme.typography.labelMedium, color = receiptColor(message.status), fontWeight = FontWeight.Bold)
@@ -1196,7 +1196,7 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
                         message.isHtml -> HtmlMessage(message.body, message.mine)
                         else -> Text(
                             message.body,
-                            color = Color(0xFF0F172A),
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyLarge,
                             textAlign = if (message.mine) TextAlign.End else TextAlign.Start
                         )
@@ -1355,7 +1355,7 @@ private fun RichMessageDialog(
         title = { Text("Rich Message") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Select words or letters, then apply formatting.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                Text("Select words or letters, then apply formatting.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 AndroidView(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1469,7 +1469,7 @@ private fun RichMessageDialog(
                 }
                 Text("Preview", color = Color(0xFF334155), style = MaterialTheme.typography.labelMedium)
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -1690,7 +1690,7 @@ private fun ThemeDialog(appState: BlinqAppState, onDismiss: () -> Unit) {
                     ) {
                         Box(Modifier.size(28.dp).background(themeColor(theme.color), CircleShape))
                         Spacer(Modifier.width(10.dp))
-                        Text(theme.name, color = Color(0xFF0F172A), fontWeight = FontWeight.SemiBold)
+                        Text(theme.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
