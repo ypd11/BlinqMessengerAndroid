@@ -202,9 +202,9 @@ private fun WelcomeScreen(appState: BlinqAppState) {
     var page by remember { mutableStateOf(0) }
     val pages = remember {
         listOf(
-            "Welcome to Blinq Messenger" to "Chat with your contacts from your phone using Internet Mode, with presence, personal messages, and theme colors that update live.",
+            "Welcome to Blinq Messenger" to "Chat with people on the same Wi-Fi network, with live presence, personal messages, and shared theme colors.",
             "Stay in touch" to "Send messages, rich text, drawings, images, whistles, and see when your messages are delivered and read.",
-            "Make it yours" to "Choose your avatar, status, personal message, and theme color before finding people by their Blinq ID."
+            "Make it yours" to "Choose your avatar, status, personal message, and theme color before discovering nearby devices."
         )
     }
     val isLastPage = page == pages.lastIndex
@@ -332,7 +332,7 @@ private fun AppHeader(appState: BlinqAppState) {
                             appState.currentScreen = "contacts"
                             menuOpen = false
                         })
-                        DropdownMenuItem(text = { Text("Find People") }, onClick = {
+                        DropdownMenuItem(text = { Text("Find Nearby") }, onClick = {
                             appState.currentScreen = "search"
                             menuOpen = false
                         })
@@ -352,7 +352,7 @@ private fun AppHeader(appState: BlinqAppState) {
                             context.startActivity(Intent(context, SettingsActivity::class.java))
                             menuOpen = false
                         })
-                        DropdownMenuItem(text = { Text("Sign Out") }, onClick = {
+                        DropdownMenuItem(text = { Text("Reset Local Profile") }, onClick = {
                             signOutDialog = true
                             menuOpen = false
                         })
@@ -405,13 +405,13 @@ private fun AppHeader(appState: BlinqAppState) {
         AlertDialog(
             onDismissRequest = { signOutDialog = false },
             title = { Text("Sign out?") },
-            text = { Text("You will return to the sign-in screen on this phone.") },
+            text = { Text("Your local profile will be removed from this phone.") },
             confirmButton = {
                 Button(onClick = {
                     appState.signOut()
                     signOutDialog = false
                 }) {
-                    Text("Sign Out")
+                    Text("Reset Local Profile")
                 }
             },
             dismissButton = {
@@ -425,65 +425,35 @@ private fun AppHeader(appState: BlinqAppState) {
 
 @Composable
 private fun AuthScreen(appState: BlinqAppState) {
-    var createAccount by remember { mutableStateOf(false) }
-    var resetDialog by remember { mutableStateOf(false) }
-    var username by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(if (createAccount) "Create your Blinq account" else "Sign in to Internet Mode", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF0F2748))
-            Text("Android uses Internet Mode only.", color = Color(0xFF475569))
-        }
-        item { OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Blinq ID") }, placeholder = { Text("username") }) }
-        if (createAccount) {
-            item { OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Display name") }) }
-            item {
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Recovery email") },
-                    placeholder = { Text("you@example.com") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                )
-            }
+            Text("Create your local profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF0F2748))
+            Text("Choose the name other people on your Wi-Fi network will see. No account or Internet connection is required.", color = Color(0xFF475569))
         }
         item {
             OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+                value = displayName,
+                onValueChange = { displayName = it.take(60) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Password") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                label = { Text("Display name") },
+                placeholder = { Text("Your name") }
             )
         }
         item {
-            Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                if (createAccount) appState.signUp(username, password, displayName.ifBlank { username }, email) else appState.login(username, password)
-            }) { Text(if (createAccount) "Create Account" else "Sign In") }
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = displayName.trim().isNotEmpty(),
+                onClick = { appState.createLocalProfile(displayName) }
+            ) { Text("Start using Blinq") }
         }
-        item { TextButton(onClick = { createAccount = !createAccount }) { Text(if (createAccount) "I already have an account" else "Create a new account") } }
-        if (!createAccount) {
-            item { TextButton(onClick = { resetDialog = true }) { Text("Forgot password?") } }
+        if (appState.errorText.isNotBlank()) item {
+            StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage)
         }
-        if (appState.errorText.isNotBlank()) item { StatusCard(appState.errorText, appState.localThemeColor, onDismiss = appState::dismissSystemMessage) }
-    }
-
-    if (resetDialog) {
-        PasswordResetDialog(
-            appState = appState,
-            initialIdentifier = username,
-            onDismiss = { resetDialog = false }
-        )
     }
 }
 
@@ -834,7 +804,7 @@ private fun ContactsScreen(appState: BlinqAppState) {
                 Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (appState.visibleContacts.isEmpty()) {
                         Text(
-                            "No contacts yet. Use Menu > Find People to search for people who are not already in your contacts.",
+                            "No contacts yet. Use Menu > Find Nearby to search for people who are not already in your contacts.",
                             color = Color(0xFF64748B),
                             modifier = Modifier.padding(12.dp)
                         )
@@ -988,15 +958,15 @@ private fun SearchScreen(appState: BlinqAppState) {
                 onValueChange = appState::setSearchQueryDraft,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Search users") },
-                supportingText = { Text("Results show people who are not already in your contacts.") },
+                label = { Text("Search nearby devices") },
+                supportingText = { Text("Results show Blinq devices discovered on your local network.") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submitSearch() })
             )
         }
         items(appState.searchResults, key = { it.user.id }) { result -> SearchResultRow(result.user) { appState.addContact(result.user.blinqId) } }
         item {
-            Text("Add by Blinq ID", fontWeight = FontWeight.Bold)
+            Text("Nearby devices", fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(manualId, { manualId = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("username@blinqm.net") })
                 Spacer(Modifier.width(8.dp))
