@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -1191,52 +1192,81 @@ private fun SearchResultRow(user: BlinqUser, onAdd: () -> Unit) {
 
 @Composable
 private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
-    val horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
+    val outgoing = message.mine
+    val bubbleColor = if (outgoing) Color(0xFFE0F2FE) else Color(0xFFF1F5F9)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f),
-            horizontalAlignment = horizontalAlignment
+            modifier = Modifier.fillMaxWidth(0.82f),
+            horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(message.senderName, style = MaterialTheme.typography.labelMedium, color = accent, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    message.senderName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                    fontWeight = FontWeight.Bold
+                )
                 Spacer(Modifier.width(6.dp))
-                Text(messageDateTimeText(message), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (message.mine && message.status.isNotBlank()) {
+                Text(
+                    messageDateTimeText(message),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF64748B)
+                )
+                if (outgoing && message.status.isNotBlank()) {
                     Spacer(Modifier.width(6.dp))
-                    Text(receiptText(message.status), style = MaterialTheme.typography.labelMedium, color = receiptColor(message.status), fontWeight = FontWeight.Bold)
+                    Text(
+                        receiptText(message.status),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = receiptColor(message.status),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             Row(
-                modifier = Modifier.widthIn(min = 36.dp).padding(top = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                if (!message.mine) MessageAccentBar(accent)
-                Column(
-                    modifier = Modifier.weight(1f, fill = false),
-                    horizontalAlignment = horizontalAlignment
+                if (!outgoing) {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(accent)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(bubbleColor)
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
                     when {
                         message.isImage -> ImageMessage(message)
-                        message.isHtml -> Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (message.mine) Color(0xFFE0F2FE) else Color(0xFFF1F5F9))
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
-                        ) {
-                            HtmlMessage(message.body, message.mine)
-                        }
+                        message.isHtml -> HtmlMessage(message.body, outgoing, Modifier.fillMaxWidth())
                         else -> Text(
                             message.body,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = if (message.mine) TextAlign.End else TextAlign.Start
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF111827),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = if (outgoing) TextAlign.End else TextAlign.Start
                         )
                     }
                 }
-                if (message.mine) MessageAccentBar(accent)
+                if (outgoing) {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(accent)
+                    )
+                }
             }
         }
     }
@@ -1319,8 +1349,9 @@ private fun ImageMessage(message: ChatMessage) {
 }
 
 @Composable
-private fun HtmlMessage(html: String, alignEnd: Boolean) {
+private fun HtmlMessage(html: String, alignEnd: Boolean, modifier: Modifier = Modifier) {
     AndroidView(
+        modifier = modifier,
         factory = { context ->
             TextView(context).apply {
                 setTextColor(AndroidColor.rgb(15, 23, 42))
