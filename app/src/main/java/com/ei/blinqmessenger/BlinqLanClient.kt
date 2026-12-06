@@ -347,7 +347,7 @@ class BlinqLanClient(
             .put("status", effectiveLocalStatus())
             .put("personalMessage", localPersonalMessage)
             .put("themeColor", localTheme)
-            .put("avatar", localAvatar)
+            // Full avatar data is exchanged over TCP, not UDP discovery.
             .put("port", tcpPort)
             .put("publicChatOpen", false)
             .put("protocolVersion", 3)
