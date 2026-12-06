@@ -1220,7 +1220,14 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
                 ) {
                     when {
                         message.isImage -> ImageMessage(message)
-                        message.isHtml -> HtmlMessage(message.body, message.mine)
+                        message.isHtml -> Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (message.mine) Color(0xFFE0F2FE) else Color(0xFFF1F5F9))
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            HtmlMessage(message.body, message.mine)
+                        }
                         else -> Text(
                             message.body,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1318,8 +1325,10 @@ private fun HtmlMessage(html: String, alignEnd: Boolean) {
             TextView(context).apply {
                 setTextColor(AndroidColor.rgb(15, 23, 42))
                 setBackgroundColor(AndroidColor.TRANSPARENT)
-                textSize = 18f
+                textSize = 16f
                 includeFontPadding = false
+                setLineSpacing(3f, 1.08f)
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
             }
         },
         update = { view ->
