@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -1230,14 +1231,17 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
-                verticalAlignment = Alignment.Top
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 3.dp)
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!outgoing) {
                     Box(
                         Modifier
                             .width(3.dp)
-                            .height(28.dp)
+                            .fillMaxHeight()
                             .background(accent)
                     )
                 }
