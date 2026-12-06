@@ -35,6 +35,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val client = BlinqLanClient(this, appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
     private val idleHandler = Handler(Looper.getMainLooper())
+    private val typingTimeouts = mutableMapOf<String, Runnable>()
+    private val locallyTypingPeers = mutableSetOf<String>()
     private var stopped = false
     private val idleTimeoutRunnable = Runnable {
         if (isAuthenticated && self.status == "Available") client.setIdle(true)
@@ -319,8 +321,26 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
     }
 
     fun setTyping(peer: BlinqUser, isTyping: Boolean) {
-        if (!sendTypingIndicators) return
-        client.sendTyping(peer, isTyping)
+        if (isTyping && !sendTypingIndicators) return
+
+        typingTimeouts.remove(peer.id)?.let(mainHandler::removeCallbacks)
+
+        if (isTyping) {
+            if (locallyTypingPeers.add(peer.id)) {
+                client.sendTyping(peer, true)
+            }
+
+            val timeout = Runnable {
+                typingTimeouts.remove(peer.id)
+                if (locallyTypingPeers.remove(peer.id)) {
+                    client.sendTyping(peer, false)
+                }
+            }
+            typingTimeouts[peer.id] = timeout
+            mainHandler.postDelayed(timeout, TYPING_IDLE_TIMEOUT_MS)
+        } else if (locallyTypingPeers.remove(peer.id)) {
+            client.sendTyping(peer, false)
+        }
     }
 
     fun sendMessage(peer: BlinqUser, body: String) {
@@ -758,6 +778,7 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
 
     companion object {
         private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val TYPING_IDLE_TIMEOUT_MS = 2500L
         const val NOTIFICATION_CHANNEL_ID = "blinq_messages"
         const val PREFS_NAME = "blinq_android"
         const val KEY_SHOW_NOTIFICATIONS = "showNotifications"
