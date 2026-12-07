@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -894,7 +895,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
                     modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(visibleMessages, key = { it.id.ifBlank { it.hashCode().toString() } }) { message -> MessageTranscriptItem(message, themeColor(peer.themeColor)) }
+                    items(visibleMessages, key = { it.id.ifBlank { it.hashCode().toString() } }) { message -> MessageTranscriptItem(message, themeColor(peer.themeColor), appState.messageDisplayStyle) }
                     if (searchQuery.isNotBlank() && visibleMessages.isEmpty()) {
                         item {
                             Text("No matching messages.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
@@ -1192,8 +1193,52 @@ private fun SearchResultRow(user: BlinqUser, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
+private fun MessageTranscriptItem(message: ChatMessage, accent: Color, displayStyle: String) {
     val outgoing = message.mine
+
+    if (displayStyle == BlinqAppState.STYLE_MSN) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    message.senderName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (outgoing) Color(0xFF0066CC) else Color(0xFF008000),
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    messageDateTimeText(message),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF777777)
+                )
+                if (outgoing && message.status.isNotBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        receiptText(message.status),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = receiptColor(message.status),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(start = 2.dp, top = 2.dp)) {
+                when {
+                    message.isImage -> ImageMessage(message)
+                    message.isHtml -> HtmlMessage(message.body, false, Modifier.fillMaxWidth())
+                    else -> Text(
+                        message.body,
+                        color = Color(0xFF222222),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val bubbleColor = if (outgoing) Color(0xFFE0F2FE) else Color(0xFFF1F5F9)
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1230,46 +1275,52 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color) {
                     )
                 }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 3.dp)
-                    .height(IntrinsicSize.Min),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!outgoing) {
-                    Box(
-                        Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .background(accent)
-                    )
-                }
-                Box(
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(top = 3.dp)) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .background(bubbleColor)
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .widthIn(max = maxWidth)
+                        .wrapContentWidth()
+                        .align(if (outgoing) Alignment.CenterEnd else Alignment.CenterStart)
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    when {
-                        message.isImage -> ImageMessage(message)
-                        message.isHtml -> HtmlMessage(message.body, outgoing, Modifier.fillMaxWidth())
-                        else -> Text(
-                            message.body,
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFF111827),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = if (outgoing) TextAlign.End else TextAlign.Start
+                    if (!outgoing) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .background(accent)
                         )
                     }
-                }
-                if (outgoing) {
                     Box(
-                        Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .background(accent)
-                    )
+                        modifier = Modifier
+                            .widthIn(max = maxWidth)
+                            .background(bubbleColor)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        when {
+                            message.isImage -> ImageMessage(message)
+                            message.isHtml -> HtmlMessage(
+                                message.body,
+                                outgoing,
+                                Modifier.widthIn(max = (maxWidth - 24.dp).coerceAtLeast(0.dp))
+                            )
+                            else -> Text(
+                                message.body,
+                                color = Color(0xFF111827),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = if (outgoing) TextAlign.End else TextAlign.Start
+                            )
+                        }
+                    }
+                    if (outgoing) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .background(accent)
+                        )
+                    }
                 }
             }
         }
