@@ -321,6 +321,7 @@ private fun LoadingScreen(appState: BlinqAppState) {
 private fun ProfileMenu(appState: BlinqAppState) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    var displayNameDialog by remember { mutableStateOf(false) }
     var statusDialog by remember { mutableStateOf(false) }
     var customStatusDialog by remember { mutableStateOf(false) }
     var personalDialog by remember { mutableStateOf(false) }
@@ -341,6 +342,10 @@ private fun ProfileMenu(appState: BlinqAppState) {
             })
             DropdownMenuItem(text = { Text("Find Nearby") }, onClick = {
                 appState.currentScreen = "search"
+                menuOpen = false
+            })
+            DropdownMenuItem(text = { Text("Edit Display Name") }, onClick = {
+                displayNameDialog = true
                 menuOpen = false
             })
             DropdownMenuItem(text = { Text("Change Status") }, onClick = {
@@ -364,6 +369,18 @@ private fun ProfileMenu(appState: BlinqAppState) {
                 menuOpen = false
             })
         }
+    }
+    if (displayNameDialog) {
+        TextEditDialog(
+            title = "Display Name",
+            label = "Name",
+            initial = appState.self.displayName,
+            onDismiss = { displayNameDialog = false },
+            onSave = {
+                appState.setDisplayName(it)
+                displayNameDialog = false
+            }
+        )
     }
     if (statusDialog) {
         StatusMenuDialog(
@@ -486,7 +503,6 @@ private fun HomeScreen(appState: BlinqAppState) {
 
 @Composable
 private fun ProfilePanel(appState: BlinqAppState) {
-    var displayNameDialog by remember { mutableStateOf(false) }
     var personalDialog by remember { mutableStateOf(false) }
     var statusDialog by remember { mutableStateOf(false) }
     var customStatusDialog by remember { mutableStateOf(false) }
@@ -539,27 +555,8 @@ private fun ProfilePanel(appState: BlinqAppState) {
                     Text(currentStatus, color = statusColor(currentStatus), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            IconButton(onClick = { displayNameDialog = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.baseline_edit_24),
-                    contentDescription = "Change display name",
-                    tint = themeColor(appState.localThemeColor)
-                )
-            }
             ProfileMenu(appState)
         }
-    }
-    if (displayNameDialog) {
-        TextEditDialog(
-            title = "Display Name",
-            label = "Name",
-            initial = appState.self.displayName,
-            onDismiss = { displayNameDialog = false },
-            onSave = {
-                appState.setDisplayName(it)
-                displayNameDialog = false
-            }
-        )
     }
     if (personalDialog) {
         TextEditDialog(
