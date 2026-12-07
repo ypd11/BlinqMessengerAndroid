@@ -78,6 +78,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         private set
     var sendTypingIndicators by mutableStateOf(prefs.getBoolean(KEY_SEND_TYPING_INDICATORS, true))
         private set
+    var messageDisplayStyle by mutableStateOf(prefs.getString(KEY_MESSAGE_DISPLAY_STYLE, STYLE_MODERN).orEmpty())
+        private set
     private var pendingPeerToOpen: String? = null
 
     val contacts = mutableStateListOf<BlinqUser>()
@@ -202,6 +204,8 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         openChatOnMessage = prefs.getBoolean(KEY_OPEN_CHAT_ON_MESSAGE, false)
         playSounds = prefs.getBoolean(KEY_PLAY_SOUNDS, true)
         sendTypingIndicators = prefs.getBoolean(KEY_SEND_TYPING_INDICATORS, true)
+        messageDisplayStyle = prefs.getString(KEY_MESSAGE_DISPLAY_STYLE, STYLE_MODERN)
+            ?.takeIf { it == STYLE_MSN } ?: STYLE_MODERN
     }
 
     fun setPresence(status: String, personalMessage: String) {
@@ -786,6 +790,9 @@ class BlinqAppState(context: Context) : BlinqLanClient.Listener {
         const val KEY_OPEN_CHAT_ON_MESSAGE = "openChatOnMessage"
         const val KEY_PLAY_SOUNDS = "playSounds"
         const val KEY_SEND_TYPING_INDICATORS = "sendTypingIndicators"
+        const val KEY_MESSAGE_DISPLAY_STYLE = "messageDisplayStyle"
+        const val STYLE_MODERN = "modern"
+        const val STYLE_MSN = "msn"
         const val KEY_BLOCKED_PEERS = "blockedPeers"
         const val KEY_BLOCKED_PEER_NAMES = "blockedPeerNames"
         const val KEY_BLOCKED_PEER_BLINQ_IDS = "blockedPeerBlinqIds"
