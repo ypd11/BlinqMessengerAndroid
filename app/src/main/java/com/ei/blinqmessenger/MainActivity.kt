@@ -1277,9 +1277,10 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color, displaySt
                 }
             }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(top = 3.dp)) {
+                val availableWidth = this.maxWidth
                 Row(
                     modifier = Modifier
-                        .widthIn(max = maxWidth)
+                        .widthIn(max = availableWidth)
                         .wrapContentWidth()
                         .align(if (outgoing) Alignment.CenterEnd else Alignment.CenterStart)
                         .height(IntrinsicSize.Min),
@@ -1295,7 +1296,7 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color, displaySt
                     }
                     Box(
                         modifier = Modifier
-                            .widthIn(max = maxWidth)
+                            .widthIn(max = availableWidth)
                             .background(bubbleColor)
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
@@ -1304,7 +1305,7 @@ private fun MessageTranscriptItem(message: ChatMessage, accent: Color, displaySt
                             message.isHtml -> HtmlMessage(
                                 message.body,
                                 outgoing,
-                                Modifier.widthIn(max = (maxWidth - 24.dp).coerceAtLeast(0.dp))
+                                Modifier.widthIn(max = (availableWidth - 24.dp).coerceAtLeast(0.dp))
                             )
                             else -> Text(
                                 message.body,
