@@ -808,6 +808,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
     var searchOpen by remember(peer.id) { mutableStateOf(false) }
     var searchQuery by remember(peer.id) { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
+    val chatAccent = themeColor(appState.localThemeColor)
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) appState.sendImage(peer, uri)
     }
@@ -864,7 +865,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = appState::closeChat) {
-                Icon(painterResource(R.drawable.baseline_arrow_back_24), contentDescription = "Back", tint = themeColor(peer.themeColor))
+                Icon(painterResource(R.drawable.baseline_arrow_back_24), contentDescription = "Back", tint = chatAccent)
             }
             AvatarFrame(peer.avatar, peer.bestName, peer.themeColor, peer.status, Modifier.size(48.dp))
             Spacer(Modifier.width(8.dp))
@@ -896,7 +897,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
                     modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(visibleMessages, key = { it.id.ifBlank { it.hashCode().toString() } }) { message -> MessageTranscriptItem(message, themeColor(peer.themeColor), appState.messageDisplayStyle) }
+                    items(visibleMessages, key = { it.id.ifBlank { it.hashCode().toString() } }) { message -> MessageTranscriptItem(message, chatAccent, appState.messageDisplayStyle) }
                     if (searchQuery.isNotBlank() && visibleMessages.isEmpty()) {
                         item {
                             Text("No matching messages.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
@@ -918,17 +919,17 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
                     ) {
                         Text(
                             "↓ $newMessageMarkerCount new message(s)",
-                            color = themeColor(peer.themeColor),
+                            color = chatAccent,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
         }
-        if (appState.typingPeers[peer.id] == true) Text("${peer.bestName} is typing...", color = themeColor(peer.themeColor), style = MaterialTheme.typography.bodySmall)
+        if (appState.typingPeers[peer.id] == true) Text("${peer.bestName} is typing...", color = chatAccent, style = MaterialTheme.typography.bodySmall)
         ChatComposer(
             draft = draft,
-            accent = themeColor(peer.themeColor),
+            accent = chatAccent,
             searchOpen = searchOpen,
             onDraftChange = {
                 draft = it
@@ -953,7 +954,7 @@ private fun ChatScreen(appState: BlinqAppState, peer: BlinqUser) {
     if (richOpen) {
         RichMessageDialog(
             initialText = draft,
-            accent = themeColor(peer.themeColor),
+            accent = chatAccent,
             onDismiss = { richOpen = false },
             onSend = { html ->
                 appState.setTyping(peer, false)
