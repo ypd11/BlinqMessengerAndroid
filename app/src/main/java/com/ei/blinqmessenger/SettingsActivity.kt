@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -78,6 +79,10 @@ private fun SettingsScreen(onBack: () -> Unit) {
     var openChatOnMessage by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_OPEN_CHAT_ON_MESSAGE, false)) }
     var playSounds by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_PLAY_SOUNDS, true)) }
     var sendTypingIndicators by remember { mutableStateOf(prefs.getBoolean(BlinqAppState.KEY_SEND_TYPING_INDICATORS, true)) }
+    var messageDisplayStyle by remember {
+        mutableStateOf(prefs.getString(BlinqAppState.KEY_MESSAGE_DISPLAY_STYLE, BlinqAppState.STYLE_MODERN)
+            ?.takeIf { it == BlinqAppState.STYLE_MSN } ?: BlinqAppState.STYLE_MODERN)
+    }
 
     fun saveBoolean(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).apply()
@@ -132,6 +137,27 @@ private fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
                 item {
+                    InfoCard("Chat") {
+                        Text("Message Display Style", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        PreferenceChoice(
+                            "Modern",
+                            "Compact message containers that wrap around their content, with side accent lines.",
+                            messageDisplayStyle == BlinqAppState.STYLE_MODERN
+                        ) {
+                            messageDisplayStyle = BlinqAppState.STYLE_MODERN
+                            prefs.edit().putString(BlinqAppState.KEY_MESSAGE_DISPLAY_STYLE, messageDisplayStyle).apply()
+                        }
+                        PreferenceChoice(
+                            "MSN Messenger",
+                            "Classic transcript with colored sender names, timestamps, and no message bubbles.",
+                            messageDisplayStyle == BlinqAppState.STYLE_MSN
+                        ) {
+                            messageDisplayStyle = BlinqAppState.STYLE_MSN
+                            prefs.edit().putString(BlinqAppState.KEY_MESSAGE_DISPLAY_STYLE, messageDisplayStyle).apply()
+                        }
+                    }
+                }
+                item {
                     Button(modifier = Modifier.fillMaxWidth(), onClick = {
                         context.startActivity(Intent(context, BlockedUsersActivity::class.java))
                     }) { Text("Manage Blocked Users") }
@@ -143,6 +169,21 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PreferenceChoice(title: String, subtitle: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.width(10.dp))
+        RadioButton(selected = selected, onClick = onSelect)
     }
 }
 
