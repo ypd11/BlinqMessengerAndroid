@@ -107,12 +107,6 @@ private fun SettingsScreen(onBack: () -> Unit) {
         Surface(Modifier.fillMaxSize().padding(innerPadding).navigationBarsPadding(), color = MaterialTheme.colorScheme.background) {
             LazyColumn(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
-                    InfoCard("Local Network") {
-                        Text("Blinq Messenger discovers nearby devices and sends messages directly over your Wi-Fi network. No Blinq account, VPS, cloud relay, or push service is used.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Your phone and the other device must be connected to the same local network. Guest Wi-Fi or access-point isolation can prevent devices from seeing each other.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                item {
                     InfoCard("Behavior") {
                         PreferenceSwitch("Show notifications", "Allow Blinq Messenger to show Android notifications.", showNotifications) {
                             showNotifications = it
